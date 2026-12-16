@@ -55,8 +55,21 @@ const STYLE = `<style>
   .eyebrow { font-size: var(--text-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--live); margin-bottom: var(--space-2); }
   .policy .issue-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); padding: 0; list-style: none; }
   .policy .issue-cards li { margin: 0; }
-  .issue-card { display: block; height: 100%; padding: var(--space-5); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); text-decoration: none !important; color: var(--text) !important; }
+  .policy .issue-cards { align-items: start; }
+  .issue-card { padding: var(--space-5); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
   .issue-card:hover { border-color: var(--primary); }
+  .issue-card h2 a { color: var(--primary); text-decoration: none; }
+  .issue-card h2 a:hover { text-decoration: underline; }
+  .issue-card .meta a { color: var(--primary); font-weight: 700; text-decoration: none; }
+  .issue-card__more summary { cursor: pointer; list-style: none; font-size: var(--text-sm); font-weight: 700; color: var(--primary); margin-bottom: var(--space-3); width: max-content; }
+  .issue-card__more summary::-webkit-details-marker { display: none; }
+  .issue-card__more summary::after { content: ' \\25BE'; }
+  .issue-card__more[open] summary::after { content: ' \\25B4'; }
+  .issuecard__close, .issue-card__more[open] .issuecard__open { display: none; }
+  .issue-card__more[open] .issuecard__close { display: inline; }
+  .issue-card__body { font-size: var(--text-sm); line-height: 1.65; }
+  .policy .issue-cards li.issue-card:has(details[open]) { grid-column: 1 / -1; border-color: var(--primary); }
+  .issue-card:has(details[open]) > p:not(.meta) { display: none; }
   .policy .issue-card h2 { font-size: var(--text-lg); margin: 0 0 var(--space-2); color: var(--primary); }
   .issue-card p { color: var(--text-muted); font-size: var(--text-sm); margin: 0 0 var(--space-3); }
   .issue-card .meta { font-size: var(--text-xs); color: var(--text-faint); margin: 0; }
@@ -197,11 +210,17 @@ router.get('/issues', async (req, res, next) => {
   to the questions that keep coming up, so you can see how other places handled it before your town decides.</p>
   ${ov ? `<p class="cta" style="margin-top:0"><strong>${esc(overview.weekLabel(ov.week_of))}:</strong>
     <a href="/week/${esc(ov.week_of)}">${esc(ov.headline || 'The week in local government')}</a> · <a href="/week">Past weeks</a></p>` : ''}
-  <ul class="issue-cards">${topics.map((t) => `<li><a class="issue-card" href="/issues/${esc(t.slug)}">
-    <h2>${esc(t.label)}</h2>
-    <p>${esc(t.published && t.body ? firstParagraph(t.body).slice(0, 220) + (firstParagraph(t.body).length > 220 ? '…' : '') : t.description || '')}</p>
-    <p class="meta">${num(t.meetings)} meetings · ${num(t.towns)} towns${t.latest ? ' · latest ' + esc(fmtDate(t.latest)) : ''}</p>
-  </a></li>`).join('')}</ul>
+  <ul class="issue-cards">${topics.map((t) => {
+    const written = t.published && t.body;
+    return `<li class="issue-card${written ? ' issue-card--written' : ''}">
+    <h2><a href="/issues/${esc(t.slug)}">${esc(written && t.headline ? t.headline : t.label)}</a></h2>
+    ${written && t.headline ? `<p class="meta" style="margin-top:-4px">${esc(t.label)}</p>` : ''}
+    <p>${esc(written ? sentences(t.body, 2) : t.description || '')}</p>
+    ${written ? `<details class="issue-card__more"><summary><span class="issuecard__open">Read more</span><span class="issuecard__close">Show less</span></summary>
+      <div class="issue-card__body">${prose(t.body)}</div></details>` : ''}
+    <p class="meta">${num(t.meetings)} meetings · ${num(t.towns)} towns${t.latest ? ' · latest ' + esc(fmtDate(t.latest)) : ''}
+      · <a href="/issues/${esc(t.slug)}">Map &amp; meetings &rarr;</a></p>
+  </li>`; }).join('')}</ul>
   <div class="cta"><strong>Get the week's meetings by email.</strong> The Weekly Rundown arrives every Monday.
   <a href="/newsletter.html">Subscribe free</a> · <a href="/newsletter/archive">Read past issues</a></div>`;
     res.set('cache-control', 'public, max-age=60');
