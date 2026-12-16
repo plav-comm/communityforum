@@ -409,7 +409,8 @@ router.post('/editor/draft', async (req, res, next) => {
     const b = req.body || {};
     if (b.kind === 'issue') return res.json(await drafts.draftIssue(String(b.slug || '')));
     if (b.kind === 'newsletter') return res.json(await drafts.draftNewsletterLead());
-    res.status(400).json({ error: 'kind must be issue or newsletter' });
+    if (b.kind === 'overview') return res.json(await drafts.draftOverview());
+    res.status(400).json({ error: 'kind must be issue, newsletter or overview' });
   } catch (err) {
     if (err.code === 'NO_KEY') return res.status(400).json({ error: 'Drafting needs an Anthropic API key: add ANTHROPIC_API_KEY in Render (townhallmeetings service, Environment), then try again.' });
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -418,6 +419,32 @@ router.post('/editor/draft', async (req, res, next) => {
     const reason = err.name === 'AbortError' ? 'Claude took too long to answer. Try again in a minute.' : err.message;
     res.status(502).json({ error: 'Drafting failed: ' + reason });
   }
+});
+
+/* ---------------- weekly overview ---------------- */
+router.get('/overview', async (req, res, next) => {
+  try {
+    const ov = require('../pipeline/overview');
+    const week = /^\d{4}-\d{2}-\d{2}$/.test(req.query.week || '') ? req.query.week : ov.weekOf();
+    const row = await ov.getWeek(week, { publishedOnly: false });
+    res.json({ week, label: ov.weekLabel(week), overview: row || { week_of: week, headline: '', body: '', published: false },
+      recent: await ov.listAll(12) });
+  } catch (err) { next(err); }
+});
+
+router.post('/overview', async (req, res, next) => {
+  try {
+    const ov = require('../pipeline/overview');
+    const b = req.body || {};
+    const week = /^\d{4}-\d{2}-\d{2}$/.test(b.week || '') ? ov.weekOf(new Date(b.week + 'T12:00:00Z')) : ov.weekOf();
+    const headline = String(b.headline || '').trim().slice(0, 200);
+    const body = String(b.body || '').replace(/\r\n/g, '\n').trim().slice(0, 20000);
+    const published = !!b.published;
+    if (published && body.length < 200) return res.status(400).json({ error: 'Write at least a couple of paragraphs before publishing.' });
+    const row = await ov.save({ week, headline, body, published });
+    require('./issues').resetIssueCache();
+    res.json({ overview: row, label: ov.weekLabel(week) });
+  } catch (err) { next(err); }
 });
 
 /* ---------------- issue pages ---------------- */
@@ -451,6 +478,7 @@ router.post('/issues/:slug', async (req, res, next) => {
              published_at = CASE WHEN EXCLUDED.published THEN COALESCE(issue_pages.published_at, now()) ELSE issue_pages.published_at END
        RETURNING topic_slug AS slug, headline, body, published, updated_at, published_at`,
       [topic.slug, headline, body, published]);
+    require('./issues').resetIssueCache();
     res.json({ issue: row });
   } catch (err) { next(err); }
 });

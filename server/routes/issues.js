@@ -14,6 +14,7 @@ const { many, one } = require('../db');
 const pages = require('./pages');
 const { coordsFor } = require('../lib/places');
 const archive = require('../pipeline/newsletter-archive');
+const overview = require('../pipeline/overview');
 
 const router = express.Router();
 const { esc, slugify, num, BASE } = pages.helpers;
@@ -106,12 +107,27 @@ const sentences = (text, n) => {
   return out.trim();
 };
 
+function overviewBlock(ov) {
+  if (!ov) return '';
+  const url = '/week/' + ov.week_of;
+  return `<article class="weekview" data-week="${esc(ov.week_of)}">
+        <div class="weekview__kicker"><span class="weekview__label">The week in local government</span>
+          <span class="weekview__date">${esc(overview.weekLabel(ov.week_of))}</span></div>
+        <h3 class="weekview__headline"><a href="${url}">${esc(ov.headline || 'The week in local government')}</a></h3>
+        <p class="weekview__summary">${esc(sentences(ov.body, 2))}</p>
+        <details class="weekview__more"><summary><span class="issuecard__open">Read the overview</span><span class="issuecard__close">Show less</span></summary>
+          <div class="weekview__body">${prose(ov.body)}</div></details>
+        <div class="issuecard__meta"><a class="issuecard__go" href="/week">Past weeks</a><a class="issuecard__go" href="${url}">Full page &rarr;</a></div>
+      </article>`;
+}
+
 async function homeStripHtml() {
+  const ov = await overview.latestPublished().catch(() => null);
   const topics = (await nationalTopics())
     .filter((t) => t.meetings > 0 || (t.published && t.body))
     .sort((a, b) => ((b.published && b.body ? 1 : 0) - (a.published && a.body ? 1 : 0)) || (b.meetings - a.meetings))
     .slice(0, 6);
-  if (!topics.length) return '';
+  if (!topics.length && !ov) return '';
   const card = (t) => {
     const written = t.published && t.body;
     const url = '/issues/' + t.slug;
@@ -135,6 +151,7 @@ async function homeStripHtml() {
         </div>
         <a class="issuestrip__all" href="/issues">All issues &rarr;</a>
       </div>
+      ${overviewBlock(ov)}
       <div class="issuestrip__row" id="issueRow">
       ${topics.map(card).join('\n      ')}
       </div>
@@ -152,6 +169,7 @@ async function fillIssues(html) {
   return html.replace('<!--ISSUES-->', stripCache.html);
 }
 router.fillIssues = fillIssues;
+router.resetIssueCache = () => { stripCache = { at: 0, html: '' }; };
 
 /* ---------------- /api/issues (home page issue row and library banner) ---------------- */
 router.get('/api/issues', async (req, res, next) => {
@@ -170,12 +188,15 @@ router.get('/api/issues', async (req, res, next) => {
 router.get('/issues', async (req, res, next) => {
   try {
     const topics = await nationalTopics();
+    const ov = await overview.latestPublished().catch(() => null);
     const body = `
   <div class="eyebrow">Issue tracker</div>
   <h1>How towns are handling the big local issues</h1>
   <p class="lede">The same debates are playing out in council chambers and county boards across the country. Each page
   below brings together every meeting on the site where a town took one up, with a map, a timeline and a short guide
   to the questions that keep coming up, so you can see how other places handled it before your town decides.</p>
+  ${ov ? `<p class="cta" style="margin-top:0"><strong>${esc(overview.weekLabel(ov.week_of))}:</strong>
+    <a href="/week/${esc(ov.week_of)}">${esc(ov.headline || 'The week in local government')}</a> · <a href="/week">Past weeks</a></p>` : ''}
   <ul class="issue-cards">${topics.map((t) => `<li><a class="issue-card" href="/issues/${esc(t.slug)}">
     <h2>${esc(t.label)}</h2>
     <p>${esc(t.published && t.body ? firstParagraph(t.body).slice(0, 220) + (firstParagraph(t.body).length > 220 ? '…' : '') : t.description || '')}</p>
@@ -385,6 +406,63 @@ const MAP_JS = `
       });
   }).catch(function () { box.textContent = 'The map could not load.'; });
 })();`;
+
+/* ---------------- /week (archive) and /week/<monday> ---------------- */
+router.get('/week', async (req, res, next) => {
+  try {
+    const weeks = await overview.listPublished(200);
+    const body = `
+  <div class="eyebrow">The week in local government</div>
+  <h1>Weekly overviews</h1>
+  <p class="lede">Each week, a short guide to what city councils, county boards and school boards across the site took
+  up: the threads that connect different towns, and the meetings worth watching.</p>
+  ${weeks.length ? `<ul class="mlist">${weeks.map((w) => `<li><a href="/week/${esc(w.week_of)}">${esc(w.headline || 'The week in local government')}</a>
+    <br><span class="where">${esc(overview.weekLabel(w.week_of))} · ${esc(sentences(w.body, 1))}</span></li>`).join('')}</ul>`
+    : '<p>The first weekly overview will appear here soon.</p>'}
+  <div class="cta"><strong>Get it by email.</strong> The Weekly Rundown arrives every Monday.
+  <a href="/newsletter.html">Subscribe free</a> · <a href="/issues">The issue tracker</a></div>`;
+    res.set('cache-control', 'public, max-age=60');
+    res.type('html').send(pages.page({
+      title: 'The week in local government: weekly overviews — Town Hall Meetings',
+      description: 'Weekly overviews of what city councils, county boards and school boards across the U.S. took up, with links to the meetings.',
+      canonical: '/week', head: STYLE, body,
+      ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Weekly overviews', url: BASE + '/week',
+        isPartOf: { '@id': BASE + '/#site' } }
+    }));
+  } catch (err) { next(err); }
+});
+
+router.get('/week/:date', async (req, res, next) => {
+  try {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return next();
+    const ov = await overview.getWeek(req.params.date);
+    if (!ov || !ov.body) return next();
+    const h1 = ov.headline || 'The week in local government';
+    const all = await overview.listPublished(200);
+    const i = all.findIndex((w) => w.week_of === ov.week_of);
+    const newer = i > 0 ? all[i - 1] : null;
+    const older = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+    const body = `
+  <div class="eyebrow"><a href="/week" style="color:inherit;text-decoration:none">The week in local government</a> · ${esc(overview.weekLabel(ov.week_of))}</div>
+  <h1>${esc(h1)}</h1>
+  <div class="writeup">${prose(ov.body)}
+    <p class="byline">From the editors of Town Hall Meetings · Updated ${esc(fmtDate(ov.updated_at))}</p></div>
+  <p>${older ? `<a href="/week/${esc(older.week_of)}">&larr; ${esc(overview.weekLabel(older.week_of))}</a>` : ''}
+     ${older && newer ? ' · ' : ''}${newer ? `<a href="/week/${esc(newer.week_of)}">${esc(overview.weekLabel(newer.week_of))} &rarr;</a>` : ''}</p>
+  <div class="cta"><strong>Follow the issues behind the week.</strong> <a href="/issues">The issue tracker</a> shows how towns are
+  handling data centers, housing, Flock cameras and more. <a href="/newsletter.html">Get the Weekly Rundown by email</a>.</div>`;
+    res.set('cache-control', 'public, max-age=60');
+    res.type('html').send(pages.page({
+      title: `${h1} — The week in local government`,
+      description: sentences(ov.body, 2).slice(0, 158),
+      canonical: '/week/' + ov.week_of, head: STYLE, body,
+      ld: { '@context': 'https://schema.org', '@type': 'Article', headline: h1, url: `${BASE}/week/${ov.week_of}`,
+        datePublished: new Date(ov.published_at || ov.updated_at).toISOString(), dateModified: new Date(ov.updated_at).toISOString(),
+        author: { '@type': 'Organization', name: 'Town Hall Meetings', url: BASE },
+        publisher: { '@type': 'Organization', name: 'Town Hall Meetings', url: BASE }, isPartOf: { '@id': BASE + '/#site' } }
+    }));
+  } catch (err) { next(err); }
+});
 
 /* ---------------- /newsletter/archive ---------------- */
 router.get('/newsletter/archive', async (req, res, next) => {

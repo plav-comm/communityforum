@@ -99,4 +99,45 @@ Reply with only a JSON object: {"subjectIdea": "a subject line of at most 9 word
   };
 }
 
-module.exports = { draftIssue, draftNewsletterLead };
+/** The week's overview across every town and topic (returns { headline, body }). */
+async function draftOverview() {
+  const brief = await buildBrief();
+  const id = (m) => m.url.split('/').pop();
+  const line = (m) => `${m.town} — ${m.body} — ${m.date}: "${m.title}" (link /meeting/${id(m)})`;
+  const national = brief.national.filter((n) => n.thisWeek).map((n) =>
+    `${n.label}: ${n.thisWeek} meetings this week (usually ${n.weeklyAverage})\n` +
+    n.meetings.slice(0, 6).map((m) => '   - ' + line(m) + (m.description ? ` — ${m.description.replace(/\s+/g, ' ').slice(0, 200)}` : '')).join('\n')).join('\n');
+  const rising = brief.rising.map((t) => `${t.label}: ${t.thisWeek} this week vs ${t.weeklyAverage} usual, in ${t.towns} towns`).join('\n');
+  const emerging = brief.emerging.slice(0, 8).map((e) => `"${e.phrase}" in ${e.towns} towns:\n` +
+    e.examples.map((m) => '   - ' + line(m)).join('\n')).join('\n');
+  const notable = [...brief.notable.longest, ...brief.notable.mostWatched].slice(0, 8).map((m) => '   - ' + line(m) +
+    (m.minutes ? `, ${m.minutes} min` : '') + (m.views != null ? `, ${m.views} views` : '')).join('\n');
+  const prompt = `Write this week's overview for the site: "The week in local government", covering ${brief.period.from} to ${brief.period.to}.
+It sits above the individual issue pages, so it should give a reader the big picture: what towns across the site
+took up this week, the threads that connect different places, and a few meetings worth watching.
+
+This week: ${brief.totals.meetings} meetings from ${brief.totals.towns} towns (a typical week: ${brief.totals.weeklyAverageMeetings}).
+
+National issues with meetings this week:
+${national || 'none'}
+
+Topics busier than usual:
+${rising || 'none'}
+
+Subjects showing up in several towns at once:
+${emerging || 'none'}
+
+Notable meetings (longest and most watched):
+${notable || 'none'}
+
+Write 3 to 5 short paragraphs (250 to 420 words). Open with the week's main thread. Name at least four towns, each with
+a link to one of its meetings. Close with one sentence pointing readers to the issue pages or the library.
+Then a headline of at most 12 words that names the week's main thread (not just "This week in local government").
+
+Reply with only a JSON object: {"headline": "...", "body": "paragraphs separated by a blank line (\\n\\n)"}`;
+  const out = parseJson(await claude.complete({ system: SYSTEM, prompt, maxTokens: 1600 }));
+  return { headline: String(out.headline || '').slice(0, 200), body: String(out.body || '').trim(),
+    basedOn: brief.totals.meetings };
+}
+
+module.exports = { draftIssue, draftNewsletterLead, draftOverview };

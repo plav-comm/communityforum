@@ -260,6 +260,34 @@ Phoenix, AZ"></textarea>
     <div class="desk" id="deskBody"><p class="panel__sub">Loading…</p></div>
   </section>
 
+  <!-- ============ WEEKLY OVERVIEW ============ -->
+  <section class="panel" id="overviewPanel" hidden>
+    <div class="panel__head">
+      <div>
+        <div class="section__eyebrow">Weekly overview</div>
+        <h2 class="panel__title">The week in local government</h2>
+        <p class="panel__sub">One piece a week across all towns and topics. The latest published one sits at the top of the home page's issue tracker, dated, until you publish the next. <span id="overviewWeekLabel"></span></p>
+      </div>
+      <div class="panel__actions">
+        <button class="btn btn--outline btn--sm" type="button" id="overviewDraftBtn">Draft with Claude</button>
+        <a class="btn btn--outline btn--sm" id="overviewViewBtn" href="/week" target="_blank" rel="noopener">View page</a>
+      </div>
+    </div>
+    <label class="field__label" for="overviewWeek">Week</label>
+    <select class="input" id="overviewWeek"></select>
+    <label class="field__label" for="overviewHeadline" style="margin-top:12px">Headline</label>
+    <input class="input" id="overviewHeadline" maxlength="200" />
+    <label class="field__label" for="overviewBody" style="margin-top:12px">Overview</label>
+    <textarea class="input input--area" id="overviewBody" rows="14"></textarea>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700">
+      <input type="checkbox" id="overviewPublished" /> Published (show on the site)
+    </label>
+    <div class="panel__foot">
+      <button class="btn btn--outline" type="button" id="overviewSaveBtn">Save</button>
+    </div>
+    <div id="overviewResult"></div>
+  </section>
+
   <!-- ============ ISSUE PAGES ============ -->
   <section class="panel" id="issuesPanel" hidden>
     <div class="panel__head">
