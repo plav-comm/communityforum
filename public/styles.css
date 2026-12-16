@@ -994,3 +994,5 @@ h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; line-height: 1.12;
 .weekview__body p { margin: 0 0 var(--space-3); }
 .weekview__body a { color: var(--primary); }
 .weekview .issuecard__meta { justify-content: flex-start; gap: var(--space-4); }
+.weekview__list { margin: 0; padding-left: 1.2em; color: var(--text-muted); line-height: 1.6; }
+.weekview__list a { color: var(--primary); font-weight: 600; }
