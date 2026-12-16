@@ -254,7 +254,7 @@ router.get('/issues', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: 'Local issues tracker: how towns are handling data centers, housing, Flock cameras and more — Town Hall Meetings',
       description: 'See how city councils, county boards and school boards across the U.S. are handling data centers, housing and zoning, solar and wind siting, Flock cameras, policing and book challenges.',
-      canonical: '/issues', wide: true, head: STYLE, body,
+      canonical: '/issues', wide: true, head: STYLE, body, crumbs: [['Home', '/'], ['Issues']],
       ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Local issues tracker', url: BASE + '/issues',
         isPartOf: { '@id': BASE + '/#site' } }
     }));
@@ -390,7 +390,7 @@ router.get('/issues/:slug', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: `${h1} — Town Hall Meetings`,
       description: (written ? firstParagraph(topic.body) : `${topic.label} in local government meetings: ${rows.length} meetings from ${townList.length} towns in ${states.size} states.`).slice(0, 158),
-      canonical: `/issues/${topic.slug}`, wide: true, head: STYLE, body, ld
+      canonical: `/issues/${topic.slug}`, wide: true, head: STYLE, body, ld, crumbs: [['Home', '/'], ['Issues', '/issues'], [topic.label]]
     }));
   } catch (err) { next(err); }
 });
@@ -471,7 +471,7 @@ router.get('/week', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: 'The week in local government: weekly overviews — Town Hall Meetings',
       description: 'Weekly overviews of what city councils, county boards and school boards across the U.S. took up, with links to the meetings.',
-      canonical: '/week', head: STYLE, body,
+      canonical: '/week', head: STYLE, body, crumbs: [['Home', '/'], ['Weekly overview']],
       ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Weekly overviews', url: BASE + '/week',
         isPartOf: { '@id': BASE + '/#site' } }
     }));
@@ -501,7 +501,7 @@ router.get('/week/:date', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: `${h1} — The week in local government`,
       description: sentences(ov.body, 2).slice(0, 158),
-      canonical: '/week/' + ov.week_of, head: STYLE, body,
+      canonical: '/week/' + ov.week_of, head: STYLE, body, crumbs: [['Home', '/'], ['Weekly overview', '/week'], [overview.weekLabel(ov.week_of)]],
       ld: { '@context': 'https://schema.org', '@type': 'Article', headline: h1, url: `${BASE}/week/${ov.week_of}`,
         datePublished: new Date(ov.published_at || ov.updated_at).toISOString(), dateModified: new Date(ov.updated_at).toISOString(),
         author: { '@type': 'Organization', name: 'Town Hall Meetings', url: BASE },
@@ -527,7 +527,7 @@ router.get('/newsletter/archive', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: 'Weekly Rundown newsletter archive — Town Hall Meetings',
       description: 'Past issues of the Weekly Rundown: a free Monday email of the week\'s city council, county and school board meetings.',
-      canonical: '/newsletter/archive', head: STYLE, body,
+      canonical: '/newsletter/archive', head: STYLE, body, crumbs: [['Home', '/'], ['Newsletter', '/newsletter.html'], ['Archive']],
       ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Weekly Rundown archive',
         url: BASE + '/newsletter/archive', isPartOf: { '@id': BASE + '/#site' } }
     }));
@@ -550,7 +550,7 @@ router.get('/newsletter/:slug', async (req, res, next) => {
     res.type('html').send(pages.page({
       title: `${issue.subject} — The Weekly Rundown`,
       description: `The Weekly Rundown for ${fmtDate(issue.sent_at)}: the week's local government meetings from Town Hall Meetings.`,
-      canonical: `/newsletter/${issue.slug}`, head: STYLE, body,
+      canonical: `/newsletter/${issue.slug}`, head: STYLE, body, crumbs: [['Home', '/'], ['Newsletter archive', '/newsletter/archive'], [fmtDate(issue.sent_at) || 'Issue']],
       ld: { '@context': 'https://schema.org', '@type': 'NewsArticle', headline: issue.subject,
         datePublished: issue.sent_at ? new Date(issue.sent_at).toISOString() : undefined,
         url: `${BASE}/newsletter/${issue.slug}`, author: { '@type': 'Organization', name: 'Town Hall Meetings', url: BASE },

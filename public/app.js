@@ -1032,6 +1032,29 @@
         $('#navToggle').setAttribute('aria-expanded', 'false');
       }
     });
+    // In-page jump links (menu, footer, "Weekly Overview"...) scroll to their
+    // section WITHOUT adding "#section" to the address, so the back button and
+    // "Home" links always return to a clean home page.
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const id = a.getAttribute('href').slice(1);
+      const target = id && document.getElementById(id);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    });
+    // Arriving with "#section" (e.g. "Watch all in the library" from an issue page):
+    // jump there once the page is ready, then tidy the address.
+    if (location.hash) {
+      const arrive = document.getElementById(location.hash.slice(1));
+      setTimeout(() => {
+        if (arrive) arrive.scrollIntoView({ block: 'start' });
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }, 400);
+    }
+
     // Close the mobile menu when any hash link is followed — and record which
     // link, and where on the page it sits (header menu, top bar, footer ...).
     document.querySelectorAll('a[href^="#"]').forEach((a) => {

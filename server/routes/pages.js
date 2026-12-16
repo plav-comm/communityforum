@@ -49,7 +49,21 @@ async function coverage() {
 }
 
 /** Shared page frame: same header bar and styles as the privacy page. */
-function page({ title, description, canonical, body, ld, wide, head = '' }) {
+/** Default trail for pages that don't pass their own: Home › <page name>. */
+const CRUMB_NAMES = { '/about': 'About & FAQ', '/towns': 'All towns', '/districts': 'By district',
+  '/advertise': 'Advertise', '/contact': 'Contact' };
+
+function crumbsHtml(crumbs) {
+  if (!crumbs || crumbs.length < 2) return '';
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map((c, i) => {
+    const last = i === crumbs.length - 1;
+    return `<li>${!last && c[1] ? `<a href="${esc(c[1])}">${i === 0 ? '<span aria-hidden="true">&#8962;</span> ' : ''}${esc(c[0])}</a>`
+      : `<span${last ? ' aria-current="page"' : ''}>${esc(c[0])}</span>`}</li>`;
+  }).join('')}</ol></nav>`;
+}
+
+function page({ title, description, canonical, body, ld, wide, head = '', crumbs }) {
+  if (!crumbs && CRUMB_NAMES[canonical]) crumbs = [['Home', '/'], [CRUMB_NAMES[canonical]]];
   return `<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
@@ -72,7 +86,16 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
 ${head}
 <style>
   .policy-top { background: var(--chrome-bg); border-bottom: 3px solid var(--live); }
-  .policy-top .wrap { display: flex; align-items: center; min-height: 64px; }
+  .policy-top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+  .policy-top__home { font-weight: 700; font-size: var(--text-sm); padding: 6px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; }
+  .policy-top__home:hover { background: rgba(255,255,255,.1); }
+  .crumbs { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+  .crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .policy .crumbs li { margin: 0; color: var(--text-faint); }
+  .crumbs li + li::before { content: '\\203A'; margin: 0 6px 0 2px; color: var(--text-faint); }
+  .crumbs a { color: var(--primary); font-weight: 600; text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs [aria-current] { color: var(--text-muted); }
   .policy-top a { color: var(--chrome-text); text-decoration: none; }
   .policy { max-width: 72ch; margin-inline: auto; padding: var(--space-10) var(--space-5) var(--space-16); }
   .policy--wide { max-width: 1080px; }
@@ -109,9 +132,11 @@ ${head}
 <header class="policy-top">
   <div class="wrap">
     <a href="/" aria-label="Town Hall Meetings home"><span class="brand__name">TOWN HALL <em>MEETINGS</em></span></a>
+    <a class="policy-top__home" href="/">&larr; Home</a>
   </div>
 </header>
 <main class="policy${wide ? ' policy--wide' : ''}">
+${crumbsHtml(crumbs)}
 ${body}
   <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/issues">Issues</a> · <a href="/week">This week</a> · <a href="/districts">By district</a> · <a href="/newsletter/archive">Newsletter</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
 </main>
@@ -413,4 +438,5 @@ router.get(`/${indexnow.KEY}.txt`, (req, res) => res.type('text/plain').send(ind
 
 router.page = page;
 router.helpers = { esc, slugify, num, BASE, CONTACT };
+router.crumbsHtml = crumbsHtml;
 module.exports = router;
