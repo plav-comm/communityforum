@@ -122,8 +122,10 @@ function render(res, { title, description, url, image, graph, body, boot }) {
   const html = getTemplate()
     .replace(/<!--SEO-HEAD-->[\s\S]*?<!--\/SEO-HEAD-->/, head)
     .replace('<!--SEO-BODY-->', body);
-  res.set('cache-control', 'public, max-age=300');
-  res.type('html').send(html);
+  require('./issues').fillIssues(html).then((full) => {
+    res.set('cache-control', 'public, max-age=300');
+    res.type('html').send(full);
+  });
 }
 
 /* ---------------- robots + sitemap ---------------- */
