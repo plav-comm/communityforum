@@ -24,11 +24,52 @@ Rules you always follow:
 - Name specific towns and link to meetings using the exact links given, written as [link text](/meeting/ID).
 - Short paragraphs, warm and clear, no jargon, no hype, no emojis, no headings, no bullet lists.`;
 
-function parseJson(text) {
-  const m = String(text || '').match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('Claude did not return a draft in the expected shape. Try again.');
-  return JSON.parse(m[0]);
+/**
+ * Read Claude's reply. We ask for plain labelled sections ("HEADLINE:" then
+ * "BODY:"), which survive long text far better than JSON; JSON replies and a
+ * plain "first line is the headline" reply are accepted too.
+ */
+function parseDraft(text, keys = ['headline', 'body']) {
+  const raw = String(text || '').trim().replace(/^```(?:json|text)?\s*|\s*```$/g, '');
+  if (!raw) throw new Error('Claude sent back an empty reply. Try again.');
+  // 1) labelled sections
+  const label = new RegExp('^\\s*\\**\\s*(' + keys.join('|') + ')\\s*\\**\\s*:\\s*', 'im');
+  if (label.test(raw)) {
+    const out = {};
+    const re = new RegExp('^\\s*\\**\\s*(' + keys.join('|') + ')\\s*\\**\\s*:[ \\t]*', 'gim');
+    const marks = [];
+    let m;
+    while ((m = re.exec(raw))) marks.push({ key: m[1].toLowerCase(), start: m.index, end: re.lastIndex });
+    marks.forEach((mk, i) => {
+      out[mk.key] = raw.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : raw.length)
+        .replace(/^\s*\*\*\s*|\s*\*\*\s*$/g, '').trim();
+    });
+    if (out[keys[1]]) return out;
+  }
+  // 2) JSON
+  const j = raw.match(/\{[\s\S]*\}/);
+  if (j) {
+    try { const o = JSON.parse(j[0]); if (o[keys[1]]) return o; } catch (e) {
+      // JSON with raw line breaks inside the strings: pull the two values out by hand
+      const loose = j[0].match(new RegExp('"' + keys[0] + '"\\s*:\\s*"([\\s\\S]*?)"\\s*,\\s*"' + keys[1] + '"\\s*:\\s*"([\\s\\S]*)"\\s*\\}\\s*$'));
+      if (loose) {
+        const un = (v) => v.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+        return { [keys[0]]: un(loose[1]), [keys[1]]: un(loose[2]) };
+      }
+    }
+  }
+  // 3) first line = headline, the rest = body
+  const lines = raw.split('\n');
+  const first = lines.shift().replace(/^#+\s*|\*\*/g, '').trim();
+  const rest = lines.join('\n').trim();
+  if (rest.length > 100) return { [keys[0]]: first.slice(0, 200), [keys[1]]: rest };
+  throw new Error('Claude did not return a draft in the expected shape. Try again.');
 }
+
+const FORMAT = (h, b) => `Reply in exactly this plain-text format, with nothing before or after it:
+${h.toUpperCase()}: <one line>
+${b.toUpperCase()}:
+<the text, paragraphs separated by a blank line>`;
 
 async function draftIssue(slug) {
   const topic = await one(
@@ -64,8 +105,8 @@ ${material}
 Write 3 to 5 short paragraphs (220 to 380 words in total) that mention at least three of these towns by name, each with
 a link to one of its meetings. Then give a headline of at most 12 words.
 
-Reply with only a JSON object: {"headline": "...", "body": "paragraphs separated by a blank line (\\n\\n)"}`;
-  const out = parseJson(await claude.complete({ system: SYSTEM, prompt, maxTokens: 1500 }));
+${FORMAT('headline', 'body')}`;
+  const out = parseDraft(await claude.complete({ system: SYSTEM, prompt, maxTokens: 4000 }));
   return { headline: String(out.headline || '').slice(0, 200), body: String(out.body || '').trim(), basedOn: rows.length };
 }
 
@@ -91,8 +132,10 @@ ${emerging || 'none'}
 
 Pick the one or two most interesting threads and write 90 to 140 words: what several towns took up, in plain words,
 and why a reader might want to watch. Use full links in the form https://townhallmeetings.org/meeting/ID for any meeting you mention.
-Reply with only a JSON object: {"subjectIdea": "a subject line of at most 9 words", "note": "the note"}`;
-  const out = parseJson(await claude.complete({ system: SYSTEM, prompt, maxTokens: 800 }));
+The subject line must be at most 9 words.
+${FORMAT('subject', 'note')}`;
+  const out = parseDraft(await claude.complete({ system: SYSTEM, prompt, maxTokens: 2000 }), ['subject', 'note']);
+  out.subjectIdea = out.subject;
   return {
     subjectIdea: String(out.subjectIdea || ''),
     note: String(out.note || '').replace(/\]\(\/meeting\//g, '](https://townhallmeetings.org/meeting/')
@@ -134,8 +177,8 @@ Write 3 to 5 short paragraphs (250 to 420 words). Open with the week's main thre
 a link to one of its meetings. Close with one sentence pointing readers to the issue pages or the library.
 Then a headline of at most 12 words that names the week's main thread (not just "This week in local government").
 
-Reply with only a JSON object: {"headline": "...", "body": "paragraphs separated by a blank line (\\n\\n)"}`;
-  const out = parseJson(await claude.complete({ system: SYSTEM, prompt, maxTokens: 1600 }));
+${FORMAT('headline', 'body')}`;
+  const out = parseDraft(await claude.complete({ system: SYSTEM, prompt, maxTokens: 4000 }));
   return { headline: String(out.headline || '').slice(0, 200), body: String(out.body || '').trim(),
     basedOn: brief.totals.meetings };
 }
