@@ -609,10 +609,26 @@
       busy($('#deskRefreshBtn'), false);
     }
   }
+  // Show a message in its own row right under the issue whose button was clicked.
+  function rowNote(btn, ok, html) {
+    const tr = btn.closest('tr');
+    let note = tr.nextElementSibling;
+    if (!note || !note.classList.contains('desk__note')) {
+      note = document.createElement('tr');
+      note.className = 'desk__note';
+      note.innerHTML = '<td colspan="4"></td>';
+      tr.after(note);
+    }
+    note.firstChild.innerHTML = '<div class="result ' + (ok ? 'result--ok' : 'result--err') + '">' + html + '</div>';
+    note.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
   async function draftIssueUpdate(btn) {
     const slug = btn.getAttribute('data-draft');
+    const label = btn.textContent;
     busy(btn, true);
-    showResult('#deskResult', true, 'Claude is reading the recent meetings and drafting… this takes about 20–40 seconds.');
+    btn.disabled = true;
+    btn.textContent = 'Drafting… (20–40 sec)';
+    rowNote(btn, true, 'Claude is reading the recent meetings for this issue and writing a draft. Please wait…');
     try {
       const d = await call('/admin/editor/draft', { method: 'POST', body: { kind: 'issue', slug }, timeout: 120000 });
       $('#issuePick').value = slug;
@@ -620,19 +636,23 @@
       $('#issueHeadline').value = d.headline;
       $('#issueBody').value = d.body;
       $('#issuePublished').checked = false;
-      showResult('#deskResult', true, 'Draft ready, based on ' + d.basedOn + ' meetings. It is in the Issue pages editor below, NOT saved. ' +
-        'Check every sentence against the linked meetings, rewrite it in your words, then save.');
-      showResult('#issueResult', true, 'New draft from Claude loaded (not saved yet). Your previous text is still on the site until you save.');
-      $('#issuesPanel').scrollIntoView({ behavior: 'smooth' });
+      rowNote(btn, true, 'Draft ready, based on ' + d.basedOn + ' meetings. Taking you to the editor below…');
+      showResult('#issueResult', true, 'New draft from Claude loaded above (NOT saved yet). Check every sentence against the linked meetings, ' +
+        'rewrite it in your words, then tick Published and Save. Your previous text stays on the site until you save.');
+      setTimeout(() => $('#issuesPanel').scrollIntoView({ behavior: 'smooth' }), 900);
     } catch (err) {
-      showResult('#deskResult', false, esc(err.message));
+      rowNote(btn, false, esc(err.message));
     } finally {
       busy(btn, false);
+      btn.disabled = false;
+      btn.textContent = label;
     }
   }
   async function draftLead() {
     busy($('#deskLeadBtn'), true);
-    showResult('#deskResult', true, 'Claude is drafting a note from this week\'s meetings…');
+    $('#deskLeadBtn').textContent = 'Drafting… (20–40 sec)';
+    showResult('#deskResult', true, 'Claude is drafting a note from this week\'s meetings. Please wait…');
+    $('#deskResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
       const d = await call('/admin/editor/draft', { method: 'POST', body: { kind: 'newsletter' }, timeout: 120000 });
       $('#deskLead').hidden = false;
@@ -642,6 +662,7 @@
       showResult('#deskResult', false, esc(err.message));
     } finally {
       busy($('#deskLeadBtn'), false);
+      $('#deskLeadBtn').textContent = 'Draft newsletter note with Claude';
     }
   }
   $('#deskRefreshBtn').addEventListener('click', loadDesk);
