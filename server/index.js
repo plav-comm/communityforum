@@ -61,6 +61,19 @@ app.use('/admin', require('./routes/admin'));
 /* ---------------- static front end ---------------- */
 // Cache assets in production, but never in development — stale CSS/JS while
 // iterating is a genuinely confusing way to lose an afternoon.
+// Home page: index.html with the issue tracker filled in (so search engines read the write-ups).
+let homeTemplate = null;
+app.get(['/', '/index.html'], async (req, res, next) => {
+  try {
+    if (!homeTemplate || config.env !== 'production') {
+      homeTemplate = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    }
+    const html = await require('./routes/issues').fillIssues(homeTemplate);
+    res.set('cache-control', 'public, max-age=60');
+    res.type('html').send(html);
+  } catch (err) { next(err); }
+});
+
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   maxAge: config.env === 'production' ? '1h' : 0,
   etag: true,
@@ -72,7 +85,6 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   }
 }));
 
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 /* ---------------- search-engine pages (sitemap, robots, town & meeting pages) ---------------- */
 app.use(require('./routes/issues'));  // /issues, /issues/<topic>, /newsletter/archive, /newsletter/<issue>

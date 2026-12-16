@@ -96,6 +96,63 @@ const STYLE = `<style>
   .nl-body table { max-width: 100%; }
 </style>`;
 
+/* ---------------- home page issue strip (server-rendered, so search engines read it) ---------------- */
+const sentences = (text, n) => {
+  const plain = String(text || '').split(/\n\s*\n/)[0]
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+  const parts = plain.match(/[^.!?]+[.!?]+(\s|$)/g) || [plain];
+  let out = '';
+  for (const p of parts) { if (out && (out.length + p.length > 260 || out.split(/[.!?]/).length > n)) break; out += p; }
+  return out.trim();
+};
+
+async function homeStripHtml() {
+  const topics = (await nationalTopics())
+    .filter((t) => t.meetings > 0 || (t.published && t.body))
+    .sort((a, b) => ((b.published && b.body ? 1 : 0) - (a.published && a.body ? 1 : 0)) || (b.meetings - a.meetings))
+    .slice(0, 6);
+  if (!topics.length) return '';
+  const card = (t) => {
+    const written = t.published && t.body;
+    const url = '/issues/' + t.slug;
+    const headline = written && t.headline ? t.headline : `How ${num(t.towns)} towns are handling ${t.label.toLowerCase()}`;
+    return `<article class="issuecard${written ? ' issuecard--written' : ''}" data-issue="${esc(t.slug)}">
+        <span class="issuecard__label">${esc(t.label)}</span>
+        <h3 class="issuecard__headline"><a href="${url}">${esc(headline)}</a></h3>
+        <p class="issuecard__summary">${esc(written ? sentences(t.body, 2) : (t.description || ''))}</p>
+        ${written ? `<details class="issuecard__more"><summary><span class="issuecard__open">Read more</span><span class="issuecard__close">Show less</span></summary>
+          <div class="issuecard__body">${prose(t.body)}</div></details>` : ''}
+        <div class="issuecard__meta"><span>${num(t.meetings)} meetings · ${num(t.towns)} towns</span>
+          <a class="issuecard__go" href="${url}">Map &amp; meetings &rarr;</a></div>
+      </article>`;
+  };
+  return `<section class="issuestrip" id="issueStrip" aria-label="Issue tracker">
+    <div class="wrap">
+      <div class="issuestrip__head">
+        <div>
+          <div class="section__eyebrow">Issue tracker</div>
+          <h2 class="issuestrip__title">How towns are handling the big issues</h2>
+        </div>
+        <a class="issuestrip__all" href="/issues">All issues &rarr;</a>
+      </div>
+      <div class="issuestrip__row" id="issueRow">
+      ${topics.map(card).join('\n      ')}
+      </div>
+    </div>
+  </section>`;
+}
+
+let stripCache = { at: 0, html: '' };
+/** Replace <!--ISSUES--> in a page with the issue strip (rebuilt at most once a minute). */
+async function fillIssues(html) {
+  if (!html.includes('<!--ISSUES-->')) return html;
+  try {
+    if (Date.now() - stripCache.at > 60000) stripCache = { at: Date.now(), html: await homeStripHtml() };
+  } catch (err) { /* keep the last good copy, or nothing */ }
+  return html.replace('<!--ISSUES-->', stripCache.html);
+}
+router.fillIssues = fillIssues;
+
 /* ---------------- /api/issues (home page issue row and library banner) ---------------- */
 router.get('/api/issues', async (req, res, next) => {
   try {

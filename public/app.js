@@ -434,22 +434,19 @@
   /* ---------- Issue tracker row + library banner ---------- */
   let issueList = [];
   async function loadIssueCards() {
+    // The cards themselves come in the page's HTML (the server fills them in);
+    // here we just record clicks and fetch the list the library banner uses.
+    document.querySelectorAll('.issuecard').forEach((card) => {
+      const slug = card.getAttribute('data-issue');
+      card.querySelectorAll('a').forEach((a) => a.addEventListener('click', () =>
+        track('issue_card_click', { issue: slug, location: 'home_row' })));
+      const more = card.querySelector('details');
+      if (more) more.addEventListener('toggle', () => { if (more.open) track('issue_expand', { issue: slug }); });
+    });
     if (state.mode !== 'api') return;
     try {
       issueList = (await getJson('/api/issues')).issues || [];
     } catch (err) { return; }
-    const shown = issueList.filter((i) => i.meetings > 0)
-      .sort((a, b) => (b.published - a.published) || (b.meetings - a.meetings)).slice(0, 6);
-    if (!shown.length) return;
-    $('#issueRow').innerHTML = shown.map((i) =>
-      '<a class="issuecard" href="' + esc(i.url) + '" data-issue="' + esc(i.slug) + '">' +
-        '<span class="issuecard__label">' + esc(i.label) + '</span>' +
-        '<span class="issuecard__headline">' + esc(i.headline || ('How ' + i.towns + ' towns are handling it')) + '</span>' +
-        '<span class="issuecard__meta"><span>' + i.meetings + ' meetings · ' + i.towns + ' towns</span>' +
-        '<span class="issuecard__go">Read &rarr;</span></span></a>').join('');
-    $('#issueRow').querySelectorAll('[data-issue]').forEach((a) => a.addEventListener('click', () =>
-      track('issue_card_click', { issue: a.getAttribute('data-issue'), location: 'home_row' })));
-    $('#issueStrip').hidden = false;
     updateIssueBanner();
   }
   function updateIssueBanner() {
