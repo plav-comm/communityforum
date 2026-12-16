@@ -148,3 +148,5 @@
 .desk__table th { text-align: left; padding: 6px 8px; border-bottom: 2px solid var(--border, #d9dee5); }
 .desk__table td { padding: 8px; border-bottom: 1px solid var(--border, #d9dee5); vertical-align: top; }
 .desk__table .num { text-align: right; white-space: nowrap; }
+.desk__note td { border-bottom: 1px solid var(--border, #d9dee5); padding: 0 8px 10px; }
+.desk__note .result { margin: 0; }
