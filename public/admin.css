@@ -137,3 +137,14 @@
   .step__n { display: none; }
   .panel__foot .btn { margin-left: 0; width: 100%; }
 }
+
+/* Editor's desk */
+.desk h3 { font-size: 1rem; font-weight: 800; margin: 18px 0 6px; }
+.desk ul { padding-left: 1.2em; margin: 0 0 8px; }
+.desk li { margin: 4px 0; line-height: 1.5; }
+.desk .muted, .desk__table .muted { color: var(--text-faint, #7a8594); font-size: .9em; }
+.desk a { color: var(--primary, #1f4e9c); }
+.desk__table { width: 100%; border-collapse: collapse; font-size: .95em; }
+.desk__table th { text-align: left; padding: 6px 8px; border-bottom: 2px solid var(--border, #d9dee5); }
+.desk__table td { padding: 8px; border-bottom: 1px solid var(--border, #d9dee5); vertical-align: top; }
+.desk__table .num { text-align: right; white-space: nowrap; }

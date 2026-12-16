@@ -295,6 +295,18 @@ router.get('/videos/:ytVideoId/agenda', async (req, res, next) => {
 });
 
 /* ---------------- stats ---------------- */
+/**
+ * The week in meetings, for editors and Claude's Monday brief: rising topics,
+ * national-issue activity, subjects showing up in several towns, notable meetings.
+ * Public data only; rebuilt at most once an hour.
+ */
+router.get('/editor-brief', async (req, res, next) => {
+  try {
+    res.set('cache-control', 'public, max-age=3600');
+    res.json(await require('../pipeline/editor-brief').cachedBrief());
+  } catch (err) { next(err); }
+});
+
 router.get('/stats', async (req, res, next) => {
   try {
     const row = await one(
