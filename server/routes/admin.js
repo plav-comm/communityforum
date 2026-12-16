@@ -413,7 +413,10 @@ router.post('/editor/draft', async (req, res, next) => {
   } catch (err) {
     if (err.code === 'NO_KEY') return res.status(400).json({ error: 'Drafting needs an Anthropic API key: add ANTHROPIC_API_KEY in Render (townhallmeetings service, Environment), then try again.' });
     if (err.status) return res.status(err.status).json({ error: err.message });
-    next(err);
+    // Admin-only route, so show the real reason (e.g. "Claude API: credit balance is too low").
+    require('../lib/log').warn('draft with Claude failed', { error: err.message });
+    const reason = err.name === 'AbortError' ? 'Claude took too long to answer. Try again in a minute.' : err.message;
+    res.status(502).json({ error: 'Drafting failed: ' + reason });
   }
 });
 
