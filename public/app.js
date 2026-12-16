@@ -1066,6 +1066,9 @@
     }
 
     await loadTopics();
+    // An issue page's "watch them all" link lands here as /?topic=<slug>.
+    const wantTopic = landing.topic || new URLSearchParams(location.search).get('topic');
+    if (wantTopic && (state.topics || []).some((t) => t.slug === wantTopic)) state.query.topic = wantTopic;
     buildDropdowns();
     bind();
 

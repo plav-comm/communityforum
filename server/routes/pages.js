@@ -49,7 +49,7 @@ async function coverage() {
 }
 
 /** Shared page frame: same header bar and styles as the privacy page. */
-function page({ title, description, canonical, body, ld }) {
+function page({ title, description, canonical, body, ld, wide, head = '' }) {
   return `<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
@@ -69,11 +69,13 @@ ${googleTag()}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/styles.css" />
 ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
+${head}
 <style>
   .policy-top { background: var(--chrome-bg); border-bottom: 3px solid var(--live); }
   .policy-top .wrap { display: flex; align-items: center; min-height: 64px; }
   .policy-top a { color: var(--chrome-text); text-decoration: none; }
   .policy { max-width: 72ch; margin-inline: auto; padding: var(--space-10) var(--space-5) var(--space-16); }
+  .policy--wide { max-width: 1080px; }
   .policy h1 { font-size: var(--text-xl); font-weight: 800; margin-bottom: var(--space-2); }
   .policy .lede { color: var(--text-muted); margin-bottom: var(--space-8); line-height: 1.6; }
   .policy h2 { font-size: var(--text-lg); font-weight: 800; margin: var(--space-8) 0 var(--space-3); }
@@ -109,9 +111,9 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
     <a href="/" aria-label="Town Hall Meetings home"><span class="brand__name">TOWN HALL <em>MEETINGS</em></span></a>
   </div>
 </header>
-<main class="policy">
+<main class="policy${wide ? ' policy--wide' : ''}">
 ${body}
-  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/districts">By district</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
+  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/issues">Issues</a> · <a href="/districts">By district</a> · <a href="/newsletter/archive">Newsletter</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
 </main>
 <script>
   // Copy buttons: show the address works even when the visitor has no email app.
@@ -384,6 +386,8 @@ router.get('/llms.txt', async (req, res, next) => {
       `- [Home](${BASE}/): the full library, searchable and filterable by state, county, town, governing body, size and topic`,
       `- [All towns](${BASE}/towns): every community on the site, by state`,
       `- [By district](${BASE}/districts): communities grouped by U.S. House district`,
+      `- [Issues](${BASE}/issues): how towns are handling data centers, housing, Flock cameras and other national issues`,
+      `- [Newsletter archive](${BASE}/newsletter/archive): every Weekly Rundown issue`,
       `- [About & FAQ](${BASE}/about): what the site is, how meetings are added and tagged`,
       `- [Weekly newsletter](${BASE}/newsletter.html): a Monday email of the past week's meetings`,
       '',
@@ -406,4 +410,6 @@ router.get('/llms.txt', async (req, res, next) => {
 /* ---------------- IndexNow key file ---------------- */
 router.get(`/${indexnow.KEY}.txt`, (req, res) => res.type('text/plain').send(indexnow.KEY));
 
+router.page = page;
+router.helpers = { esc, slugify, num, BASE, CONTACT };
 module.exports = router;

@@ -106,9 +106,10 @@
       $('#authNote').className = 'note note--ok';
       $('#authNote').textContent =
         'Connected. ' + health.videos + ' meetings on file.';
-      ['#addPanel', '#bulkPanel', '#newsPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
+      ['#addPanel', '#bulkPanel', '#newsPanel', '#issuesPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
       await loadChannels();
       loadNewsletter();
+      loadIssues();
     } catch (err) {
       $('#authBadge').textContent = 'Not connected';
       $('#authBadge').className = 'srcbadge srcbadge--sample';
@@ -516,6 +517,64 @@
       busy($('#newsDraftBtn'), false);
     }
   }
+
+  /* ------------------------------------------------------------
+     Issue pages
+     ------------------------------------------------------------ */
+  let issues = [];
+  function fillIssue() {
+    const it = issues.find((i) => i.slug === $('#issuePick').value);
+    if (!it) return;
+    $('#issueHeadline').value = it.headline || '';
+    $('#issueBody').value = it.body || '';
+    $('#issuePublished').checked = !!it.published;
+    $('#issueViewBtn').href = (session.base || '') + '/issues/' + it.slug;
+    $('#issueResult').innerHTML = '';
+  }
+  async function loadIssues() {
+    try {
+      const d = await call('/admin/issues');
+      const keep = $('#issuePick').value;
+      issues = d.issues || [];
+      $('#issuePick').innerHTML = issues.map((i) =>
+        '<option value="' + esc(i.slug) + '">' + esc(i.label) + (i.published ? ' — published' : ' — draft') + '</option>').join('');
+      if (keep) $('#issuePick').value = keep;
+      fillIssue();
+    } catch (err) {
+      showResult('#issueResult', false, esc(err.message));
+    }
+  }
+  async function saveIssue() {
+    busy($('#issueSaveBtn'), true);
+    try {
+      const slug = $('#issuePick').value;
+      const d = await call('/admin/issues/' + encodeURIComponent(slug), { method: 'POST', body: {
+        headline: $('#issueHeadline').value, body: $('#issueBody').value, published: $('#issuePublished').checked } });
+      showResult('#issueResult', true, d.issue.published
+        ? 'Saved and published. It shows on the site within about 15 minutes.'
+        : 'Saved as a draft (not shown on the site).');
+      await loadIssues();
+    } catch (err) {
+      showResult('#issueResult', false, esc(err.message));
+    } finally {
+      busy($('#issueSaveBtn'), false);
+    }
+  }
+  async function syncArchive() {
+    busy($('#archiveSyncBtn'), true);
+    try {
+      const d = await call('/admin/newsletter/sync-archive', { method: 'POST', timeout: 60000 });
+      showResult('#issueResult', !d.skipped, d.skipped ? esc(d.skipped)
+        : 'Newsletter archive updated: ' + d.synced + ' sent issue' + (d.synced === 1 ? '' : 's') + ' on the site.');
+    } catch (err) {
+      showResult('#issueResult', false, esc(err.message));
+    } finally {
+      busy($('#archiveSyncBtn'), false);
+    }
+  }
+  $('#issuePick').addEventListener('change', fillIssue);
+  $('#issueSaveBtn').addEventListener('click', saveIssue);
+  $('#archiveSyncBtn').addEventListener('click', syncArchive);
 
   $('#newsSaveBtn').addEventListener('click', saveNewsletterTowns);
   $('#newsPreviewBtn').addEventListener('click', previewNewsletter);

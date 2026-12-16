@@ -154,6 +154,13 @@ async function runDaily({ skipBackfill = false } = {}) {
       details.newsletter = { error: err.message };
       log.warn('newsletter draft failed but the rest of the job succeeded', { err: err.message });
     }
+    // Newsletter archive: copy any newly SENT issues onto the site.
+    try {
+      details.newsletterArchive = await require('./newsletter-archive').sync();
+    } catch (err) {
+      details.newsletterArchive = { error: err.message };
+      log.warn('newsletter archive sync failed but the rest of the job succeeded', { err: err.message });
+    }
     details.youtubeQuotaUnitsUsed = youtube.quotaUsed();
 
     await query(

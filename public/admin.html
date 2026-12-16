@@ -239,6 +239,34 @@ Phoenix, AZ"></textarea>
     <div id="newsResult"></div>
   </section>
 
+  <!-- ============ ISSUE PAGES ============ -->
+  <section class="panel" id="issuesPanel" hidden>
+    <div class="panel__head">
+      <div>
+        <div class="section__eyebrow">Issue pages</div>
+        <h2 class="panel__title">Your write-ups</h2>
+        <p class="panel__sub">Each national issue has a page at townhallmeetings.org/issues with a map and the towns that took it up. The write-up at the top is yours: it starts as a draft and appears on the site only after you tick "Published" and save. Leave a blank line between paragraphs. **Double asterisks** make bold; [link text](https://address) makes a link.</p>
+      </div>
+      <div class="panel__actions">
+        <a class="btn btn--outline btn--sm" id="issueViewBtn" href="/issues" target="_blank" rel="noopener">View page</a>
+        <button class="btn btn--outline btn--sm" type="button" id="archiveSyncBtn">Update newsletter archive now</button>
+      </div>
+    </div>
+    <label class="field__label" for="issuePick">Issue</label>
+    <select class="input" id="issuePick"></select>
+    <label class="field__label" for="issueHeadline" style="margin-top:12px">Headline</label>
+    <input class="input" id="issueHeadline" maxlength="200" />
+    <label class="field__label" for="issueBody" style="margin-top:12px">Write-up</label>
+    <textarea class="input input--area" id="issueBody" rows="14"></textarea>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700">
+      <input type="checkbox" id="issuePublished" /> Published (show this write-up on the site)
+    </label>
+    <div class="panel__foot">
+      <button class="btn btn--outline" type="button" id="issueSaveBtn">Save</button>
+    </div>
+    <div id="issueResult"></div>
+  </section>
+
   <!-- ============ MONITORED ============ -->
   <section class="panel" id="listPanel" hidden>
     <div class="panel__head">

@@ -4,6 +4,7 @@
  *   createDraft({ subject, body })   a new email, saved as a DRAFT for a person to send
  *   addSubscriber({ email, ... })    a new subscriber; Buttondown emails them a
  *                                    confirmation link first (double opt-in)
+ *   listSentEmails()                 issues already sent, for the public archive
  *
  * The API key lives in BUTTONDOWN_API_KEY (Buttondown -> Settings -> API).
  */
@@ -11,7 +12,7 @@ const { config } = require('../config');
 
 const BASE = 'https://api.buttondown.com/v1';
 
-async function call(path, body, { timeout = 20000 } = {}) {
+async function call(path, body, { timeout = 20000, method = 'POST' } = {}) {
   if (!config.buttondownApiKey) {
     const e = new Error('BUTTONDOWN_API_KEY is not set');
     e.code = 'NO_KEY';
@@ -21,13 +22,13 @@ async function call(path, body, { timeout = 20000 } = {}) {
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     const res = await fetch(BASE + path, {
-      method: 'POST',
+      method,
       headers: {
         authorization: 'Token ' + config.buttondownApiKey,
         'content-type': 'application/json',
         accept: 'application/json'
       },
-      body: JSON.stringify(body),
+      body: method === 'GET' ? undefined : JSON.stringify(body),
       signal: ctrl.signal
     });
     const text = await res.text();
@@ -60,6 +61,25 @@ async function addSubscriber({ email, ip, referrer }) {
   return call('/subscribers', payload);
 }
 
+/**
+ * Every email already SENT, newest first, following Buttondown's pages.
+ * Private or paid-only emails are skipped so the public archive never shows them.
+ */
+async function listSentEmails({ max = 200 } = {}) {
+  const out = [];
+  let path = '/emails?status=sent&ordering=-publish_date';
+  while (path && out.length < max) {
+    const page = await call(path, null, { method: 'GET' });
+    (page.results || []).forEach((e) => {
+      if (e.status && e.status !== 'sent') return;
+      if (e.email_type && !['public', 'regular'].includes(e.email_type)) return;
+      out.push(e);
+    });
+    path = page.next ? page.next.replace(/^https?:\/\/[^/]+\/v1/, '') : null;
+  }
+  return out;
+}
+
 const isConfigured = () => !!config.buttondownApiKey;
 
-module.exports = { createDraft, addSubscriber, isConfigured };
+module.exports = { createDraft, addSubscriber, listSentEmails, isConfigured };

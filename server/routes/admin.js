@@ -388,6 +388,48 @@ router.post('/newsletter/draft', async (req, res, next) => {
   }
 });
 
+/** Copy sent newsletter issues from Buttondown onto the site's archive now. */
+router.post('/newsletter/sync-archive', async (req, res, next) => {
+  try {
+    res.json(await require('../pipeline/newsletter-archive').sync());
+  } catch (err) { next(err); }
+});
+
+/* ---------------- issue pages ---------------- */
+router.get('/issues', async (req, res, next) => {
+  try {
+    const rows = await many(
+      `SELECT t.slug, t.label, COALESCE(ip.headline, '') AS headline, COALESCE(ip.body, '') AS body,
+              COALESCE(ip.published, FALSE) AS published, ip.updated_at, ip.published_at
+         FROM topics t LEFT JOIN issue_pages ip ON ip.topic_slug = t.slug
+        WHERE t.is_active AND t.topic_group = 'national' ORDER BY t.sort_order`);
+    res.json({ issues: rows });
+  } catch (err) { next(err); }
+});
+
+router.post('/issues/:slug', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const topic = await one(`SELECT slug FROM topics WHERE slug = $1 AND topic_group = 'national'`, [req.params.slug]);
+    if (!topic) return res.status(404).json({ error: 'no such national issue' });
+    const headline = String(b.headline || '').trim().slice(0, 200);
+    const body = String(b.body || '').replace(/\r\n/g, '\n').trim().slice(0, 20000);
+    const published = !!b.published;
+    if (published && body.length < 200) {
+      return res.status(400).json({ error: 'Write at least a couple of paragraphs before publishing.' });
+    }
+    const row = await one(
+      `INSERT INTO issue_pages (topic_slug, headline, body, published, updated_at, published_at)
+       VALUES ($1, $2, $3, $4, now(), CASE WHEN $4 THEN now() END)
+       ON CONFLICT (topic_slug) DO UPDATE
+         SET headline = EXCLUDED.headline, body = EXCLUDED.body, published = EXCLUDED.published, updated_at = now(),
+             published_at = CASE WHEN EXCLUDED.published THEN COALESCE(issue_pages.published_at, now()) ELSE issue_pages.published_at END
+       RETURNING topic_slug AS slug, headline, body, published, updated_at, published_at`,
+      [topic.slug, headline, body, published]);
+    res.json({ issue: row });
+  } catch (err) { next(err); }
+});
+
 /** Sync agendas and re-tag. Safe to call any time. */
 router.post('/agendas/sync', async (req, res, next) => {
   try {
