@@ -186,8 +186,8 @@ async function homeStripHtml() {
     <div class="wrap">
       <div class="issuestrip__head">
         <div>
-          <div class="section__eyebrow">Issue tracker</div>
-          <h2 class="issuestrip__title">How towns are handling the big issues</h2>
+          <div class="section__eyebrow">Weekly overview</div>
+          <h2 class="issuestrip__title">This week, and how towns are handling the big issues</h2>
         </div>
         <a class="issuestrip__all" href="/issues">All issues &rarr;</a>
       </div>
