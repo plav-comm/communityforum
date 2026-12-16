@@ -15,6 +15,7 @@ const express = require('express');
 const { many, one } = require('../db');
 const { config } = require('../config');
 const indexnow = require('../lib/indexnow');
+const districts = require('../data/districts');
 
 const router = express.Router();
 const BASE = config.websub.callbackBase || 'https://townhallmeetings.org';
@@ -85,6 +86,9 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
   .policy .towns-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); padding: 0; list-style: none; }
   .towns-list li { margin: 0; }
   .towns-n { color: var(--text-faint); font-size: var(--text-sm); }
+  .dist { margin: var(--space-4) 0; scroll-margin-top: var(--space-4); }
+  .policy .dist h3 { margin: 0 0 var(--space-1); }
+  .dist:target { background: var(--primary-soft); border-radius: 8px; padding: var(--space-2) var(--space-3); }
   .addr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5);
     background: var(--primary-soft); border-radius: 8px; margin: var(--space-4) 0 var(--space-6); }
   .addr__email { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); color: var(--text);
@@ -107,7 +111,7 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
 </header>
 <main class="policy">
 ${body}
-  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
+  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/districts">By district</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
 </main>
 <script>
   // Copy buttons: show the address works even when the visitor has no email app.
@@ -270,7 +274,7 @@ router.get('/towns', async (req, res, next) => {
     const body = `
   <h1>All towns and counties</h1>
   <p class="lede">Every community on Town Hall Meetings: ${num(rows.length)} in ${num(states.size)} states.
-  Pick one to see its council, commission and school board meetings.</p>
+  Pick one to see its council, commission and school board meetings, or <a href="/districts">browse by congressional district</a>.</p>
   ${[...states].map(([code, s]) => `<section class="towns-state">
     <h2><a href="/${code.toLowerCase()}">${esc(s.name)}</a></h2>
     <ul class="towns-list">${s.towns.map((t) =>
@@ -286,6 +290,76 @@ router.get('/towns', async (req, res, next) => {
       title: 'All towns and counties — Town Hall Meetings',
       description: `Browse local government meetings from ${num(rows.length)} communities in ${num(states.size)} states, by state and town.`,
       canonical: '/towns', body, ld
+    }));
+  } catch (err) { next(err); }
+});
+
+/* ---------------- By congressional district ---------------- */
+router.get('/districts', async (req, res, next) => {
+  try {
+    const rows = await many(
+      `SELECT state_code, state_name, municipality, count(*)::int AS n
+         FROM v_videos_public GROUP BY state_code, state_name, municipality`);
+    // district -> towns on the site
+    const byDistrict = new Map();
+    const stateNames = {};
+    rows.forEach((r) => {
+      stateNames[r.state_code] = r.state_name;
+      districts.districtsFor(r.state_code, r.municipality).forEach((d) => {
+        if (!byDistrict.has(d)) byDistrict.set(d, []);
+        byDistrict.get(d).push(r);
+      });
+    });
+    const codes = [...byDistrict.keys()].sort(districts.districtOrder);
+    const anchor = (d) => d.toLowerCase();
+    const label = (d) => {
+      const [st, n] = d.split('-');
+      return `${esc(stateNames[st] || st)}’s ${districts.ordinal(n)} district`;
+    };
+    const townLinks = (list) => list.sort((a, b) => a.municipality.localeCompare(b.municipality)).map((t) =>
+      `<li><a href="/${t.state_code.toLowerCase()}/${slugify(t.municipality)}">${esc(t.municipality)}</a> <span class="towns-n">(${t.n})</span></li>`).join('');
+
+    const changed = codes.filter(districts.changedIn2026);
+    const byState = new Map();
+    codes.forEach((d) => {
+      const st = d.split('-')[0];
+      if (!byState.has(st)) byState.set(st, []);
+      byState.get(st).push(d);
+    });
+    const states = [...byState.keys()].sort((a, b) => (stateNames[a] || a).localeCompare(stateNames[b] || b));
+    const mappedCount = new Set(rows.filter((r) => districts.districtsFor(r.state_code, r.municipality).length)
+      .map((r) => r.state_code + '|' + r.municipality)).size;
+
+    const body = `
+  <h1>Meetings by congressional district</h1>
+  <p class="lede">Local government meetings grouped by U.S. House district, so you can see what councils,
+  commissions and school boards are working on across a district. A town or county that spans more than one
+  district is listed under each.</p>
+  ${changed.length ? `<section class="towns-state" id="changed-2026">
+    <h2>Districts that changed hands in 2026</h2>
+    <p>These House seats will be held by a different party when the new Congress begins on January 3, 2027.</p>
+    <ul class="towns-list">${changed.map((d) => `<li><a href="#${anchor(d)}">${esc(d)}</a></li>`).join('')}</ul>
+  </section>` : ''}
+  ${states.map((st) => `<section class="towns-state">
+    <h2><a href="/${st.toLowerCase()}">${esc(stateNames[st] || st)}</a></h2>
+    ${byState.get(st).map((d) => `<div class="dist" id="${anchor(d)}">
+      <h3>${esc(d)} <span class="towns-n">· ${label(d)}${districts.changedIn2026(d) ? ' · changed hands in 2026' : ''}</span></h3>
+      <ul class="towns-list">${townLinks(byDistrict.get(d))}</ul>
+    </div>`).join('')}
+  </section>`).join('\n  ')}
+  <p class="towns-n">District lines are the maps used in the November 2026 election. ${num(mappedCount)} of
+  ${num(rows.length)} communities are matched so far. California, Florida and Texas redrew their maps for 2026
+  and will be added soon. Spotted a mistake? Email <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
+`;
+    const ld = {
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Meetings by congressional district',
+      url: BASE + '/districts', isPartOf: { '@id': BASE + '/#site' }
+    };
+    res.set('cache-control', 'public, max-age=900');
+    res.type('html').send(page({
+      title: 'Local government meetings by congressional district — Town Hall Meetings',
+      description: `Browse city council, county and school board meetings by U.S. House district, across ${num(codes.length)} districts in ${num(states.length)} states.`,
+      canonical: '/districts', body, ld
     }));
   } catch (err) { next(err); }
 });
@@ -309,6 +383,7 @@ router.get('/llms.txt', async (req, res, next) => {
       '## Key pages',
       `- [Home](${BASE}/): the full library, searchable and filterable by state, county, town, governing body, size and topic`,
       `- [All towns](${BASE}/towns): every community on the site, by state`,
+      `- [By district](${BASE}/districts): communities grouped by U.S. House district`,
       `- [About & FAQ](${BASE}/about): what the site is, how meetings are added and tagged`,
       `- [Weekly newsletter](${BASE}/newsletter.html): a Monday email of the past week's meetings`,
       '',
