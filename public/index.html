@@ -69,6 +69,7 @@
       <a href="#newweek">What's New</a>
       <a href="#upcoming">Schedule</a>
       <a href="#topics">Topics</a>
+      <a href="/issues">Issues</a>
       <a href="#mission">About</a>
     </nav>
 
@@ -145,6 +146,20 @@
         <button type="submit">Get the rundown</button>
         <p class="signupband__msg" id="bandSignupMsg" aria-live="polite"></p>
       </form>
+    </div>
+  </section>
+
+  <!-- ============ ISSUE TRACKER: one card per national issue, linking to its overview ============ -->
+  <section class="issuestrip" id="issueStrip" aria-label="Issue tracker" hidden>
+    <div class="wrap">
+      <div class="issuestrip__head">
+        <div>
+          <div class="section__eyebrow">Issue tracker</div>
+          <h2 class="issuestrip__title">How towns are handling the big issues</h2>
+        </div>
+        <a class="issuestrip__all" href="/issues">All issues &rarr;</a>
+      </div>
+      <div class="issuestrip__row" id="issueRow"></div>
     </div>
   </section>
 
@@ -228,6 +243,7 @@
         </div>
       </div>
 
+      <a class="issuebanner" id="issueBanner" hidden></a>
       <div class="libstatus" id="chips" aria-live="polite"></div>
 
       <div class="grid" id="results"><!--SEO-BODY--></div>

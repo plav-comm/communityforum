@@ -96,6 +96,19 @@ const STYLE = `<style>
   .nl-body table { max-width: 100%; }
 </style>`;
 
+/* ---------------- /api/issues (home page issue row and library banner) ---------------- */
+router.get('/api/issues', async (req, res, next) => {
+  try {
+    const topics = await nationalTopics();
+    res.set('cache-control', 'public, max-age=60');
+    res.json({ issues: topics.map((t) => ({
+      slug: t.slug, label: t.label, url: '/issues/' + t.slug,
+      headline: t.published && t.body ? t.headline || '' : '',
+      published: !!(t.published && t.body), meetings: t.meetings, towns: t.towns
+    })) });
+  } catch (err) { next(err); }
+});
+
 /* ---------------- /issues ---------------- */
 router.get('/issues', async (req, res, next) => {
   try {
@@ -113,7 +126,7 @@ router.get('/issues', async (req, res, next) => {
   </a></li>`).join('')}</ul>
   <div class="cta"><strong>Get the week's meetings by email.</strong> The Weekly Rundown arrives every Monday.
   <a href="/newsletter.html">Subscribe free</a> · <a href="/newsletter/archive">Read past issues</a></div>`;
-    res.set('cache-control', 'public, max-age=900');
+    res.set('cache-control', 'public, max-age=60');
     res.type('html').send(pages.page({
       title: 'Local issues tracker: how towns are handling data centers, housing, Flock cameras and more — Town Hall Meetings',
       description: 'See how city councils, county boards and school boards across the U.S. are handling data centers, housing and zoning, solar and wind siting, Flock cameras, policing and book challenges.',
@@ -249,7 +262,7 @@ router.get('/issues/:slug', async (req, res, next) => {
           { '@type': 'ListItem', position: 3, name: topic.label, item: `${BASE}/issues/${topic.slug}` }] }
       ]
     };
-    res.set('cache-control', 'public, max-age=900');
+    res.set('cache-control', 'public, max-age=60');
     res.type('html').send(pages.page({
       title: `${h1} — Town Hall Meetings`,
       description: (written ? firstParagraph(topic.body) : `${topic.label} in local government meetings: ${rows.length} meetings from ${townList.length} towns in ${states.size} states.`).slice(0, 158),

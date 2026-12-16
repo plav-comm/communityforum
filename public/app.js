@@ -431,7 +431,41 @@
   let libraryTotal = 0;
 
   /** The "Showing ..." line directly above the meetings. */
+  /* ---------- Issue tracker row + library banner ---------- */
+  let issueList = [];
+  async function loadIssueCards() {
+    if (state.mode !== 'api') return;
+    try {
+      issueList = (await getJson('/api/issues')).issues || [];
+    } catch (err) { return; }
+    const shown = issueList.filter((i) => i.meetings > 0)
+      .sort((a, b) => (b.published - a.published) || (b.meetings - a.meetings)).slice(0, 6);
+    if (!shown.length) return;
+    $('#issueRow').innerHTML = shown.map((i) =>
+      '<a class="issuecard" href="' + esc(i.url) + '" data-issue="' + esc(i.slug) + '">' +
+        '<span class="issuecard__label">' + esc(i.label) + '</span>' +
+        '<span class="issuecard__headline">' + esc(i.headline || ('How ' + i.towns + ' towns are handling it')) + '</span>' +
+        '<span class="issuecard__meta"><span>' + i.meetings + ' meetings · ' + i.towns + ' towns</span>' +
+        '<span class="issuecard__go">Read &rarr;</span></span></a>').join('');
+    $('#issueRow').querySelectorAll('[data-issue]').forEach((a) => a.addEventListener('click', () =>
+      track('issue_card_click', { issue: a.getAttribute('data-issue'), location: 'home_row' })));
+    $('#issueStrip').hidden = false;
+    updateIssueBanner();
+  }
+  function updateIssueBanner() {
+    const b = $('#issueBanner');
+    if (!b) return;
+    const it = issueList.find((i) => i.slug === state.query.topic);
+    if (!it) { b.hidden = true; return; }
+    b.href = it.url;
+    b.innerHTML = '<span>' + esc(it.headline || ('See how ' + it.towns + ' towns are handling ' + it.label.toLowerCase())) +
+      '</span><b>Read the overview &rarr;</b>';
+    b.onclick = () => track('issue_card_click', { issue: it.slug, location: 'library_banner' });
+    b.hidden = false;
+  }
+
   function renderChips() {
+    updateIssueBanner();
     const box = $('#chips');
     const active = activeFilters();
     const n = state.total;
@@ -1066,6 +1100,7 @@
     }
 
     await loadTopics();
+    loadIssueCards();
     // An issue page's "watch them all" link lands here as /?topic=<slug>.
     const wantTopic = landing.topic || new URLSearchParams(location.search).get('topic');
     if (wantTopic && (state.topics || []).some((t) => t.slug === wantTopic)) state.query.topic = wantTopic;
