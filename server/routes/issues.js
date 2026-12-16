@@ -29,10 +29,14 @@ function prose(text) {
     let h = esc(p)
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)/g, (m, t, u) => `<a href="${u}">${t}</a>`);
+    if (isTitleLine(p)) return `<p class="prose-sub"><strong>${h.replace(/:$/, '')}</strong></p>`;
     return `<p>${h.replace(/\n/g, '<br>')}</p>`;
   }).join('\n');
 }
-const firstParagraph = (text) => String(text || '').split(/\n\s*\n/)[0].replace(/\*\*|\[|\]\([^)]*\)/g, '');
+const firstParagraph = (text) => {
+  const paras = String(text || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  return (paras.find((p) => !isTitleLine(p)) || paras[0] || '').replace(/\*\*|\[|\]\([^)]*\)/g, '');
+};
 
 async function nationalTopics() {
   return many(
@@ -111,8 +115,12 @@ const STYLE = `<style>
 </style>`;
 
 /* ---------------- home page issue strip (server-rendered, so search engines read it) ---------------- */
+/** A short line like "Data Center Debate This Month:" is a title, not a sentence. */
+const isTitleLine = (p) => { const t = p.trim(); return t.length < 70 && (/:$/.test(t) || !/[.!?]["')\]]?$/.test(t)); };
 const sentences = (text, n) => {
-  const plain = String(text || '').split(/\n\s*\n/)[0]
+  const paras = String(text || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const first = paras.find((p) => !isTitleLine(p)) || paras[0] || '';
+  const plain = first
     .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
   const parts = plain.match(/[^.!?]+[.!?]+(\s|$)/g) || [plain];
   let out = '';
