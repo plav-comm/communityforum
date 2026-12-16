@@ -599,11 +599,19 @@
       const watched = (b.notable.mostWatched || []).map((m) => '<li>' + link(m) + ' — ' + esc(m.town) + (m.views != null ? ', ' + m.views + ' views' : '') + '</li>').join('');
       const notable = (longest ? '<li><b>Longest</b><ul>' + longest + '</ul></li>' : '') + (watched ? '<li><b>Most watched</b><ul>' + watched + '</ul></li>' : '');
       $('#deskBody').innerHTML =
-        '<h3>National issues</h3><table class="desk__table"><thead><tr><th>Issue</th><th class="num">This week</th><th class="num">Usual</th><th></th></tr></thead><tbody>' + nat + '</tbody></table>' +
+        '<h3>Write this week</h3><table class="desk__table"><thead><tr><th>What</th><th class="num">This week</th><th class="num">Usual</th><th></th></tr></thead><tbody>' +
+        '<tr class="desk__summary"><td><b>Weekly summary (all topics)</b><br><span class="muted">The big picture across every town: shows at the top of the home page issue tracker.</span></td>' +
+        '<td class="num">' + b.totals.meetings + '</td><td class="num">' + b.totals.weeklyAverageMeetings + '</td>' +
+        '<td><button class="btn btn--outline btn--sm" type="button" id="deskOverviewBtn">Draft with Claude</button></td></tr>' +
+        nat + '</tbody></table>' +
         '<h3>Busier than usual</h3>' + rising +
         '<h3>Possible new issues</h3><p class="muted">Phrases showing up in several towns\' meetings that no topic covers yet. To turn one into a tag and issue page, ask Claude in your chat.</p>' + emerging +
         '<h3>Notable meetings</h3><ul>' + (notable || '<li class="muted">None this week.</li>') + '</ul>';
       $('#deskBody').querySelectorAll('[data-draft]').forEach((btn) => btn.addEventListener('click', () => draftIssueUpdate(btn)));
+      $('#deskOverviewBtn').addEventListener('click', () => {
+        $('#overviewPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        draftOverview();
+      });
     } catch (err) {
       $('#deskBody').innerHTML = '';
       showResult('#deskResult', false, esc(err.message));

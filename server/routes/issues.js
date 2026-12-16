@@ -142,13 +142,32 @@ function overviewBlock(ov) {
       </article>`;
 }
 
+/** Until an editor publishes a weekly summary, show the week's facts so the summary slot is never empty. */
+async function glanceBlock() {
+  const brief = await require('../pipeline/editor-brief').cachedBrief();
+  if (!brief || !brief.totals || !brief.totals.meetings) return '';
+  const busiest = brief.national.filter((n) => n.thisWeek).sort((a, b) => b.thisWeek - a.thisWeek).slice(0, 3);
+  const rising = brief.rising.filter((r) => !busiest.some((b) => b.slug === r.slug)).slice(0, 3);
+  const items = busiest.map((n) => `<li><a href="/issues/${esc(n.slug)}">${esc(n.label)}</a>: ${n.thisWeek} meeting${n.thisWeek === 1 ? '' : 's'}` +
+      (n.towns.length ? ` in ${esc(n.towns.slice(0, 3).join(', '))}${n.towns.length > 3 ? ' and more' : ''}` : '') + '</li>')
+    .concat(rising.map((r) => `<li>${esc(r.label)}: ${r.thisWeek} meetings in ${r.towns} towns, busier than usual</li>`));
+  return `<article class="weekview weekview--glance">
+        <div class="weekview__kicker"><span class="weekview__label">This week at a glance</span>
+          <span class="weekview__date">${esc(fmtDate(brief.period.from))} – ${esc(fmtDate(brief.period.to))}</span></div>
+        <h3 class="weekview__headline">${num(brief.totals.meetings)} meetings from ${num(brief.totals.towns)} towns this week</h3>
+        ${items.length ? `<ul class="weekview__list">${items.join('')}</ul>` : ''}
+        <div class="issuecard__meta"><a class="issuecard__go" href="/#library">Watch the latest meetings &rarr;</a></div>
+      </article>`;
+}
+
 async function homeStripHtml() {
   const ov = await overview.latestPublished().catch(() => null);
+  const glance = ov ? '' : await glanceBlock().catch(() => '');
   const topics = (await nationalTopics())
     .filter((t) => t.meetings > 0 || (t.published && t.body))
     .sort((a, b) => ((b.published && b.body ? 1 : 0) - (a.published && a.body ? 1 : 0)) || (b.meetings - a.meetings))
     .slice(0, 6);
-  if (!topics.length && !ov) return '';
+  if (!topics.length && !ov && !glance) return '';
   const card = (t) => {
     const written = t.published && t.body;
     const url = '/issues/' + t.slug;
@@ -172,7 +191,7 @@ async function homeStripHtml() {
         </div>
         <a class="issuestrip__all" href="/issues">All issues &rarr;</a>
       </div>
-      ${overviewBlock(ov)}
+      ${ov ? overviewBlock(ov) : glance}
       <div class="issuestrip__row" id="issueRow">
       ${topics.map(card).join('\n      ')}
       </div>
