@@ -21,7 +21,16 @@
 <meta name="twitter:card" content="summary_large_image" />
 <style>
   .policy-top { background: var(--chrome-bg); border-bottom: 3px solid var(--live); }
-  .policy-top .wrap { display: flex; align-items: center; min-height: 64px; }
+  .policy-top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+  .policy-top__home { font-weight: 700; font-size: var(--text-sm); padding: 6px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; }
+  .policy-top__home:hover { background: rgba(255,255,255,.1); }
+  .crumbs { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+  .crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .crumbs li { margin: 0; color: var(--text-faint); }
+  .crumbs li + li::before { content: '\203A'; margin: 0 6px 0 2px; color: var(--text-faint); }
+  .crumbs a { color: var(--primary); font-weight: 600; text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs [aria-current] { color: var(--text-muted); }
   .policy-top a { color: var(--chrome-text); text-decoration: none; }
   .nl { max-width: 62ch; margin-inline: auto; padding: var(--space-12) var(--space-5) var(--space-16); }
   .nl h1 { font-size: var(--text-2xl, 2rem); font-weight: 800; line-height: 1.1; margin-bottom: var(--space-3); }
@@ -46,10 +55,12 @@
 <header class="policy-top">
   <div class="wrap">
     <a href="/" aria-label="Town Hall Meetings home"><span class="brand__name">TOWN HALL <em>MEETINGS</em></span></a>
+    <a class="policy-top__home" href="/">&larr; Home</a>
   </div>
 </header>
 
 <main class="nl">
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/"><span aria-hidden="true">&#8962;</span> Home</a></li><li><span aria-current="page">The Weekly Rundown</span></li></ol></nav>
   <h1>The Weekly Rundown</h1>
   <p class="lede">Every Monday: the past week's city council, county board and school board meetings from across the
   country, in plain headlines with a link to watch each one. Free. No commentary.</p>
