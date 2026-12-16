@@ -21,6 +21,7 @@ const path = require('path');
 const express = require('express');
 const { many, one } = require('../db');
 const { config } = require('../config');
+const districts = require('../data/districts');
 
 const router = express.Router();
 const BASE = config.websub.callbackBase || 'https://townhallmeetings.org';
@@ -158,7 +159,7 @@ router.get('/sitemap.xml', async (req, res, next) => {
       (last ? `<lastmod>${new Date(last).toISOString().slice(0, 10)}</lastmod>` : '') + '</url>';
     const xml = ['<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      u('/', latest), u('/towns', latest), u('/about'), u('/advertise'), u('/contact'), u('/newsletter.html'), u('/privacy.html')]
+      u('/', latest), u('/towns', latest), u('/districts', latest), u('/about'), u('/advertise'), u('/contact'), u('/newsletter.html'), u('/privacy.html')]
       .concat([...states].map(([code, last]) => u('/' + code.toLowerCase(), last)))
       .concat(towns.map((t) => u(townPath(t.state_code, t.municipality), t.last)))
       .concat(vids.map((v) => u('/meeting/' + v.yt_video_id, v.published_at)))
@@ -248,6 +249,11 @@ router.get('/:state/:town', async (req, res, next) => {
        ORDER BY published_at DESC NULLS LAST LIMIT 50`, [code, place.municipality]);
     const bodies = [...new Set(rows.map((r) => r.gov_body))];
     const where = `${place.municipality}, ${code}`;
+    const dists = districts.districtsFor(code, place.municipality);
+    const distHtml = dists.length
+      ? `<p>U.S. House district${dists.length > 1 ? 's' : ''}: ` +
+        dists.map((d) => `<a href="/districts#${d.toLowerCase()}">${esc(d)}</a>`).join(', ') + '.</p>'
+      : '';
     render(res, {
       title: `${where} ${bodies.slice(0, 2).join(' & ')} meetings — watch unedited | ${SITE}`,
       description: clip(`Watch full, unedited ${bodies.join(', ')} meetings from ${place.municipality}, ` +
@@ -258,14 +264,16 @@ router.get('/:state/:town', async (req, res, next) => {
       graph: [
         { '@type': 'CollectionPage', name: `${where} government meetings`, url: BASE + canonical,
           isPartOf: { '@id': BASE + '/#site' },
-          about: { '@type': 'Place', name: `${place.municipality}, ${place.state_name}` },
+          about: Object.assign({ '@type': 'Place', name: `${place.municipality}, ${place.state_name}` },
+            dists.length ? { containedInPlace: dists.map((d) => ({ '@type': 'AdministrativeArea',
+              name: `U.S. House district ${d}`, url: `${BASE}/districts#${d.toLowerCase()}` })) } : {}),
           mainEntity: { '@type': 'ItemList', itemListElement: rows.slice(0, 20).map((v, i) =>
             ({ '@type': 'ListItem', position: i + 1, url: `${BASE}/meeting/${v.yt_video_id}` })) } },
         breadcrumbs([[SITE, '/'], [place.state_name, '/' + code.toLowerCase()], [place.municipality, canonical]])
       ],
       body: listHtml(`${place.municipality}, ${place.state_name} government meetings`,
         `Full, unedited recordings of ${bodies.join(', ')} meetings from ${place.municipality}` +
-        (place.county && place.county !== place.municipality ? `, ${place.county}` : '') + '.', rows),
+        (place.county && place.county !== place.municipality ? `, ${place.county}` : '') + '.', rows) + distHtml,
       boot: { state: code, city: place.municipality }
     });
   } catch (err) { next(err); }
