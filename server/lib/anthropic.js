@@ -35,7 +35,9 @@ async function complete({ system, prompt, maxTokens = 1500, timeout = 90000 }) {
       const msg = (json && json.error && json.error.message) || `HTTP ${res.status}`;
       throw new Error('Claude API: ' + msg);
     }
-    return (json.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+    const text = (json.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+    if (!text) throw new Error('Claude sent back an empty reply' + (json.stop_reason ? ` (${json.stop_reason})` : '') + '. Try again.');
+    return text;
   } finally {
     clearTimeout(timer);
   }
