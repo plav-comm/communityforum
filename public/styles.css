@@ -513,6 +513,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; line-height: 1.12;
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint);
 }
 .libtopics__hint { font-size: var(--text-xs); color: var(--text-faint); }
+.libtopics__hint a { color: var(--primary); font-weight: 600; white-space: nowrap; }
 .topicrow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .tpill {
   display: inline-flex; align-items: center; gap: var(--space-2);
