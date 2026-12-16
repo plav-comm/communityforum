@@ -67,6 +67,10 @@ const config = {
   // Newsletter service (Buttondown -> Settings -> API). Optional: without it
   // the newsletter is simply not drafted and the signup form says so politely.
   buttondownApiKey: (process.env.BUTTONDOWN_API_KEY || '').trim(),
+  // Anthropic (Claude) API key for the admin page's "Draft with Claude" buttons.
+  // Optional: without it the Editor's desk still works, just without drafting.
+  anthropicApiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
+  anthropicModel: (process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5').trim(),
 
   cors: {
     // Comma-separated list of allowed browser origins, or * for any.

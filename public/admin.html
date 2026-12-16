@@ -239,6 +239,27 @@ Phoenix, AZ"></textarea>
     <div id="newsResult"></div>
   </section>
 
+  <!-- ============ EDITOR'S DESK ============ -->
+  <section class="panel" id="deskPanel" hidden>
+    <div class="panel__head">
+      <div>
+        <div class="section__eyebrow">Editor's desk</div>
+        <h2 class="panel__title">What's happening this week</h2>
+        <p class="panel__sub" id="deskSummary">Worked out from the past 7 days of meetings, compared with the weeks before.</p>
+      </div>
+      <div class="panel__actions">
+        <button class="btn btn--outline btn--sm" type="button" id="deskRefreshBtn">Refresh</button>
+        <button class="btn btn--outline btn--sm" type="button" id="deskLeadBtn">Draft newsletter note with Claude</button>
+      </div>
+    </div>
+    <div id="deskLead" hidden>
+      <label class="field__label" for="deskLeadText">Editor's note for Monday's issue (copy into Buttondown, then edit)</label>
+      <textarea class="input input--area" id="deskLeadText" rows="7"></textarea>
+    </div>
+    <div class="desk" id="deskBody"><p class="panel__sub">Loading…</p></div>
+    <div id="deskResult"></div>
+  </section>
+
   <!-- ============ ISSUE PAGES ============ -->
   <section class="panel" id="issuesPanel" hidden>
     <div class="panel__head">

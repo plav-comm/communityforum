@@ -395,6 +395,28 @@ router.post('/newsletter/sync-archive', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+/* ---------------- editor's desk ---------------- */
+router.get('/editor/brief', async (req, res, next) => {
+  try {
+    const brief = await require('../pipeline/editor-brief').buildBrief();
+    res.json(Object.assign({ claudeConfigured: require('../lib/anthropic').isConfigured() }, brief));
+  } catch (err) { next(err); }
+});
+
+router.post('/editor/draft', async (req, res, next) => {
+  try {
+    const drafts = require('../pipeline/editor-drafts');
+    const b = req.body || {};
+    if (b.kind === 'issue') return res.json(await drafts.draftIssue(String(b.slug || '')));
+    if (b.kind === 'newsletter') return res.json(await drafts.draftNewsletterLead());
+    res.status(400).json({ error: 'kind must be issue or newsletter' });
+  } catch (err) {
+    if (err.code === 'NO_KEY') return res.status(400).json({ error: 'Drafting needs an Anthropic API key: add ANTHROPIC_API_KEY in Render (townhallmeetings service, Environment), then try again.' });
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
 /* ---------------- issue pages ---------------- */
 router.get('/issues', async (req, res, next) => {
   try {

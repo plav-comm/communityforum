@@ -106,10 +106,11 @@
       $('#authNote').className = 'note note--ok';
       $('#authNote').textContent =
         'Connected. ' + health.videos + ' meetings on file.';
-      ['#addPanel', '#bulkPanel', '#newsPanel', '#issuesPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
+      ['#addPanel', '#bulkPanel', '#newsPanel', '#deskPanel', '#issuesPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
       await loadChannels();
       loadNewsletter();
       loadIssues();
+      loadDesk();
     } catch (err) {
       $('#authBadge').textContent = 'Not connected';
       $('#authBadge').className = 'srcbadge srcbadge--sample';
@@ -572,6 +573,80 @@
       busy($('#archiveSyncBtn'), false);
     }
   }
+  /* ------------------------------------------------------------
+     Editor's desk
+     ------------------------------------------------------------ */
+  const link = (m) => '<a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.title) + '</a>';
+  async function loadDesk() {
+    busy($('#deskRefreshBtn'), true);
+    try {
+      const b = await call('/admin/editor/brief', { timeout: 60000 });
+      $('#deskSummary').textContent = 'Past 7 days (' + b.period.from + ' to ' + b.period.to + '): ' + b.totals.meetings +
+        ' meetings from ' + b.totals.towns + ' towns. A typical week: ' + b.totals.weeklyAverageMeetings + '.' +
+        (b.claudeConfigured ? '' : ' Drafting with Claude is off until ANTHROPIC_API_KEY is added in Render.');
+      const nat = b.national.map((n) => '<tr><td><b>' + esc(n.label) + '</b><br><span class="muted">' +
+          esc(n.towns.slice(0, 6).join('; ') || 'no meetings this week') + '</span></td>' +
+        '<td class="num">' + n.thisWeek + '</td><td class="num">' + n.weeklyAverage + '</td>' +
+        '<td><button class="btn btn--outline btn--sm" type="button" data-draft="' + esc(n.slug) + '">Draft update with Claude</button></td></tr>').join('');
+      const rising = b.rising.length ? '<ul>' + b.rising.map((t) => '<li><b>' + esc(t.label) + '</b>: ' + t.thisWeek +
+        ' this week (usually ' + t.weeklyAverage + '), ' + t.towns + ' towns</li>').join('') + '</ul>' : '<p class="muted">Nothing unusually busy.</p>';
+      const emerging = b.emerging.length ? '<ul>' + b.emerging.map((e) => '<li><b>' + esc(e.phrase) + '</b>: ' + e.towns +
+        ' towns this week (usually ' + e.weeklyAverageTowns + ') — ' + e.examples.map((m) => esc(m.town) + ': ' + link(m)).join(' · ') + '</li>').join('') + '</ul>'
+        : '<p class="muted">No new subjects showing up in several towns at once.</p>';
+      const longest = (b.notable.longest || []).map((m) => '<li>' + link(m) + ' — ' + esc(m.town) + (m.minutes ? ', ' + m.minutes + ' min' : '') + '</li>').join('');
+      const watched = (b.notable.mostWatched || []).map((m) => '<li>' + link(m) + ' — ' + esc(m.town) + (m.views != null ? ', ' + m.views + ' views' : '') + '</li>').join('');
+      const notable = (longest ? '<li><b>Longest</b><ul>' + longest + '</ul></li>' : '') + (watched ? '<li><b>Most watched</b><ul>' + watched + '</ul></li>' : '');
+      $('#deskBody').innerHTML =
+        '<h3>National issues</h3><table class="desk__table"><thead><tr><th>Issue</th><th class="num">This week</th><th class="num">Usual</th><th></th></tr></thead><tbody>' + nat + '</tbody></table>' +
+        '<h3>Busier than usual</h3>' + rising +
+        '<h3>Possible new issues</h3><p class="muted">Phrases showing up in several towns\' meetings that no topic covers yet. To turn one into a tag and issue page, ask Claude in your chat.</p>' + emerging +
+        '<h3>Notable meetings</h3><ul>' + (notable || '<li class="muted">None this week.</li>') + '</ul>';
+      $('#deskBody').querySelectorAll('[data-draft]').forEach((btn) => btn.addEventListener('click', () => draftIssueUpdate(btn)));
+    } catch (err) {
+      $('#deskBody').innerHTML = '';
+      showResult('#deskResult', false, esc(err.message));
+    } finally {
+      busy($('#deskRefreshBtn'), false);
+    }
+  }
+  async function draftIssueUpdate(btn) {
+    const slug = btn.getAttribute('data-draft');
+    busy(btn, true);
+    showResult('#deskResult', true, 'Claude is reading the recent meetings and drafting… this takes about 20–40 seconds.');
+    try {
+      const d = await call('/admin/editor/draft', { method: 'POST', body: { kind: 'issue', slug }, timeout: 120000 });
+      $('#issuePick').value = slug;
+      fillIssue();
+      $('#issueHeadline').value = d.headline;
+      $('#issueBody').value = d.body;
+      $('#issuePublished').checked = false;
+      showResult('#deskResult', true, 'Draft ready, based on ' + d.basedOn + ' meetings. It is in the Issue pages editor below, NOT saved. ' +
+        'Check every sentence against the linked meetings, rewrite it in your words, then save.');
+      showResult('#issueResult', true, 'New draft from Claude loaded (not saved yet). Your previous text is still on the site until you save.');
+      $('#issuesPanel').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      showResult('#deskResult', false, esc(err.message));
+    } finally {
+      busy(btn, false);
+    }
+  }
+  async function draftLead() {
+    busy($('#deskLeadBtn'), true);
+    showResult('#deskResult', true, 'Claude is drafting a note from this week\'s meetings…');
+    try {
+      const d = await call('/admin/editor/draft', { method: 'POST', body: { kind: 'newsletter' }, timeout: 120000 });
+      $('#deskLead').hidden = false;
+      $('#deskLeadText').value = (d.subjectIdea ? 'Subject idea: ' + d.subjectIdea + '\n\n' : '') + d.note;
+      showResult('#deskResult', true, 'Draft note ready above. Check it against the meetings before using it.');
+    } catch (err) {
+      showResult('#deskResult', false, esc(err.message));
+    } finally {
+      busy($('#deskLeadBtn'), false);
+    }
+  }
+  $('#deskRefreshBtn').addEventListener('click', loadDesk);
+  $('#deskLeadBtn').addEventListener('click', draftLead);
+
   $('#issuePick').addEventListener('change', fillIssue);
   $('#issueSaveBtn').addEventListener('click', saveIssue);
   $('#archiveSyncBtn').addEventListener('click', syncArchive);
