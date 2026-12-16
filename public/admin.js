@@ -559,6 +559,7 @@
       showResult('#issueResult', false, esc(err.message));
     } finally {
       busy($('#issueSaveBtn'), false);
+      $('#issueResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }
   async function syncArchive() {
