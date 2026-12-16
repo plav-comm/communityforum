@@ -589,7 +589,7 @@
       const nat = b.national.map((n) => '<tr><td><b>' + esc(n.label) + '</b><br><span class="muted">' +
           esc(n.towns.slice(0, 6).join('; ') || 'no meetings this week') + '</span></td>' +
         '<td class="num">' + n.thisWeek + '</td><td class="num">' + n.weeklyAverage + '</td>' +
-        '<td><button class="btn btn--outline btn--sm" type="button" data-draft="' + esc(n.slug) + '">Draft update with Claude</button></td></tr>').join('');
+        '<td><button class="btn btn--outline btn--sm" type="button" data-draft="' + esc(n.slug) + '">Draft page copy with Claude</button></td></tr>').join('');
       const rising = b.rising.length ? '<ul>' + b.rising.map((t) => '<li><b>' + esc(t.label) + '</b>: ' + t.thisWeek +
         ' this week (usually ' + t.weeklyAverage + '), ' + t.towns + ' towns</li>').join('') + '</ul>' : '<p class="muted">Nothing unusually busy.</p>';
       const emerging = b.emerging.length ? '<ul>' + b.emerging.map((e) => '<li><b>' + esc(e.phrase) + '</b>: ' + e.towns +
@@ -602,7 +602,7 @@
         '<h3>Write this week</h3><table class="desk__table"><thead><tr><th>What</th><th class="num">This week</th><th class="num">Usual</th><th></th></tr></thead><tbody>' +
         '<tr class="desk__summary"><td><b>Weekly summary (all topics)</b><br><span class="muted">The big picture across every town: shows at the top of the home page issue tracker.</span></td>' +
         '<td class="num">' + b.totals.meetings + '</td><td class="num">' + b.totals.weeklyAverageMeetings + '</td>' +
-        '<td><button class="btn btn--outline btn--sm" type="button" id="deskOverviewBtn">Draft with Claude</button></td></tr>' +
+        '<td><button class="btn btn--outline btn--sm" type="button" id="deskOverviewBtn">Draft page copy with Claude</button></td></tr>' +
         nat + '</tbody></table>' +
         '<h3>Busier than usual</h3>' + rising +
         '<h3>Possible new issues</h3><p class="muted">Phrases showing up in several towns\' meetings that no topic covers yet. To turn one into a tag and issue page, ask Claude in your chat.</p>' + emerging +
@@ -672,11 +672,15 @@
       showResult('#deskResult', false, esc(err.message));
     } finally {
       busy($('#deskLeadBtn'), false);
-      $('#deskLeadBtn').textContent = 'Draft newsletter note with Claude';
+      $('#deskLeadBtn').textContent = 'Draft email copy: newsletter note';
     }
   }
   $('#deskRefreshBtn').addEventListener('click', loadDesk);
   $('#deskLeadBtn').addEventListener('click', draftLead);
+  $('#deskSummaryTopBtn').addEventListener('click', () => {
+    $('#overviewPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    draftOverview();
+  });
 
   /* ------------------------------------------------------------
      Weekly overview
