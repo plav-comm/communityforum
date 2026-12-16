@@ -443,6 +443,14 @@
       const more = card.querySelector('details');
       if (more) more.addEventListener('toggle', () => { if (more.open) track('issue_expand', { issue: slug }); });
     });
+    const week = document.querySelector('.weekview');
+    if (week) {
+      const wk = week.getAttribute('data-week');
+      week.querySelectorAll('a').forEach((a) => a.addEventListener('click', () =>
+        track('overview_click', { week: wk, location: 'home_row' })));
+      const more = week.querySelector('details');
+      if (more) more.addEventListener('toggle', () => { if (more.open) track('overview_expand', { week: wk }); });
+    }
     if (state.mode !== 'api') return;
     try {
       issueList = (await getJson('/api/issues')).issues || [];

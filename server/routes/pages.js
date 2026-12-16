@@ -113,7 +113,7 @@ ${head}
 </header>
 <main class="policy${wide ? ' policy--wide' : ''}">
 ${body}
-  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/issues">Issues</a> · <a href="/districts">By district</a> · <a href="/newsletter/archive">Newsletter</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
+  <p><a href="/">&larr; Back to Town Hall Meetings</a> · <a href="/about">About &amp; FAQ</a> · <a href="/towns">All towns</a> · <a href="/issues">Issues</a> · <a href="/week">This week</a> · <a href="/districts">By district</a> · <a href="/newsletter/archive">Newsletter</a> · <a href="/advertise">Advertise</a> · <a href="/contact">Contact</a> · <a href="/privacy.html">Privacy Policy</a></p>
 </main>
 <script>
   // Copy buttons: show the address works even when the visitor has no email app.
@@ -386,6 +386,7 @@ router.get('/llms.txt', async (req, res, next) => {
       `- [Home](${BASE}/): the full library, searchable and filterable by state, county, town, governing body, size and topic`,
       `- [All towns](${BASE}/towns): every community on the site, by state`,
       `- [By district](${BASE}/districts): communities grouped by U.S. House district`,
+      `- [This week](${BASE}/week): weekly overviews of what towns across the site took up`,
       `- [Issues](${BASE}/issues): how towns are handling data centers, housing, Flock cameras and other national issues`,
       `- [Newsletter archive](${BASE}/newsletter/archive): every Weekly Rundown issue`,
       `- [About & FAQ](${BASE}/about): what the site is, how meetings are added and tagged`,

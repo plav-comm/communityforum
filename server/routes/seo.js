@@ -161,14 +161,16 @@ router.get('/sitemap.xml', async (req, res, next) => {
       `SELECT t.slug, ip.updated_at FROM topics t LEFT JOIN issue_pages ip ON ip.topic_slug = t.slug
         WHERE t.is_active AND t.topic_group = 'national'`).catch(() => []);
     const letters = await many('SELECT slug, sent_at FROM newsletter_archive').catch(() => []);
+    const weeks = await many('SELECT week_of, updated_at FROM weekly_overviews WHERE published').catch(() => []);
     const u = (loc, last) => `<url><loc>${esc(BASE + loc)}</loc>` +
       (last ? `<lastmod>${new Date(last).toISOString().slice(0, 10)}</lastmod>` : '') + '</url>';
     const xml = ['<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      u('/', latest), u('/towns', latest), u('/issues', latest), u('/districts', latest), u('/newsletter/archive'), u('/about'), u('/advertise'), u('/contact'), u('/newsletter.html'), u('/privacy.html')]
+      u('/', latest), u('/towns', latest), u('/issues', latest), u('/week', latest), u('/districts', latest), u('/newsletter/archive'), u('/about'), u('/advertise'), u('/contact'), u('/newsletter.html'), u('/privacy.html')]
       .concat([...states].map(([code, last]) => u('/' + code.toLowerCase(), last)))
       .concat(issues.map((i) => u('/issues/' + i.slug, latest)))
       .concat(letters.map((l) => u('/newsletter/' + l.slug, l.sent_at)))
+      .concat(weeks.map((w) => u('/week/' + new Date(w.week_of).toISOString().slice(0, 10), w.updated_at)))
       .concat(towns.map((t) => u(townPath(t.state_code, t.municipality), t.last)))
       .concat(vids.map((v) => u('/meeting/' + v.yt_video_id, v.published_at)))
       .concat('</urlset>').join('\n');

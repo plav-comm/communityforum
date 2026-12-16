@@ -106,11 +106,12 @@
       $('#authNote').className = 'note note--ok';
       $('#authNote').textContent =
         'Connected. ' + health.videos + ' meetings on file.';
-      ['#addPanel', '#bulkPanel', '#newsPanel', '#deskPanel', '#issuesPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
+      ['#addPanel', '#bulkPanel', '#newsPanel', '#deskPanel', '#overviewPanel', '#issuesPanel', '#listPanel'].forEach((s) => { $(s).hidden = false; });
       await loadChannels();
       loadNewsletter();
       loadIssues();
       loadDesk();
+      loadOverview();
     } catch (err) {
       $('#authBadge').textContent = 'Not connected';
       $('#authBadge').className = 'srcbadge srcbadge--sample';
@@ -668,6 +669,67 @@
   }
   $('#deskRefreshBtn').addEventListener('click', loadDesk);
   $('#deskLeadBtn').addEventListener('click', draftLead);
+
+  /* ------------------------------------------------------------
+     Weekly overview
+     ------------------------------------------------------------ */
+  const weekName = (w) => 'Week of ' + new Date(w + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  async function loadOverview(week) {
+    try {
+      const d = await call('/admin/overview' + (week ? '?week=' + encodeURIComponent(week) : ''));
+      const weeks = [d.week].concat((d.recent || []).map((r) => r.week_of)).filter((w, i, a) => a.indexOf(w) === i)
+        .sort().reverse();
+      const status = {};
+      (d.recent || []).forEach((r) => { status[r.week_of] = r.published ? ' — published' : ' — draft'; });
+      $('#overviewWeek').innerHTML = weeks.map((w) => '<option value="' + esc(w) + '">' + esc(weekName(w)) +
+        (status[w] || ' — not started') + '</option>').join('');
+      $('#overviewWeek').value = d.week;
+      $('#overviewHeadline').value = d.overview.headline || '';
+      $('#overviewBody').value = d.overview.body || '';
+      $('#overviewPublished').checked = !!d.overview.published;
+      $('#overviewViewBtn').href = (session.base || '') + (d.overview.published ? '/week/' + d.week : '/week');
+      $('#overviewWeekLabel').textContent = 'Editing: ' + d.label + '.';
+    } catch (err) {
+      showResult('#overviewResult', false, esc(err.message));
+    }
+  }
+  async function saveOverview() {
+    busy($('#overviewSaveBtn'), true);
+    try {
+      const d = await call('/admin/overview', { method: 'POST', body: { week: $('#overviewWeek').value,
+        headline: $('#overviewHeadline').value, body: $('#overviewBody').value, published: $('#overviewPublished').checked } });
+      showResult('#overviewResult', true, d.overview.published
+        ? 'Saved and published. It shows at the top of the home page within a minute.'
+        : 'Saved as a draft (not shown on the site).');
+      await loadOverview(d.overview.week_of);
+    } catch (err) {
+      showResult('#overviewResult', false, esc(err.message));
+    } finally {
+      busy($('#overviewSaveBtn'), false);
+      $('#overviewResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+  async function draftOverview() {
+    const btn = $('#overviewDraftBtn');
+    busy(btn, true); btn.disabled = true; btn.textContent = 'Drafting… (20–40 sec)';
+    showResult('#overviewResult', true, 'Claude is reading the whole week of meetings and writing an overview. Please wait…');
+    $('#overviewResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    try {
+      const d = await call('/admin/editor/draft', { method: 'POST', body: { kind: 'overview' }, timeout: 120000 });
+      $('#overviewHeadline').value = d.headline;
+      $('#overviewBody').value = d.body;
+      $('#overviewPublished').checked = false;
+      showResult('#overviewResult', true, 'Draft ready, based on ' + d.basedOn + ' meetings this week. NOT saved yet: check it against the linked meetings, edit it, then tick Published and Save.');
+      $('#overviewHeadline').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      showResult('#overviewResult', false, esc(err.message));
+    } finally {
+      busy(btn, false); btn.disabled = false; btn.textContent = 'Draft with Claude';
+    }
+  }
+  $('#overviewWeek').addEventListener('change', () => loadOverview($('#overviewWeek').value));
+  $('#overviewSaveBtn').addEventListener('click', saveOverview);
+  $('#overviewDraftBtn').addEventListener('click', draftOverview);
 
   $('#issuePick').addEventListener('change', fillIssue);
   $('#issueSaveBtn').addEventListener('click', saveIssue);
