@@ -64,7 +64,12 @@ app.use('/admin', require('./routes/admin'));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   maxAge: config.env === 'production' ? '1h' : 0,
   etag: true,
-  extensions: ['html']
+  extensions: ['html'],
+  // Pages and the admin tool always check for a newer copy (cheap, thanks to the
+  // etag), so a deploy shows up on the next reload instead of up to an hour later.
+  setHeaders: (res, file) => {
+    if (/\.html$|[\\/]admin\.(js|css)$/.test(file)) res.set('cache-control', 'no-cache');
+  }
 }));
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
