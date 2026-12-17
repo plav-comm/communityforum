@@ -80,10 +80,6 @@ function videoLd(v) {
       .concat((v.topics || []).map((t) => t.label)).filter(Boolean).join(', ')
   };
   if (v.duration_seconds) o.duration = isoDuration(v.duration_seconds);
-  if (v.status === 'live') {
-    o.publication = { '@type': 'BroadcastEvent', isLiveBroadcast: true,
-      startDate: new Date(v.scheduled_start_at || v.published_at).toISOString() };
-  }
   return o;
 }
 

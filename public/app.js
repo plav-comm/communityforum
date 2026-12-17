@@ -38,7 +38,7 @@
      Formatting helpers
      ------------------------------------------------------------ */
   const fmtDur = (s) => {
-    if (!s) return 'Live';
+    if (!s) return '';
     const h = Math.floor(s / 3600);
     const m = Math.round((s % 3600) / 60);
     return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm';
@@ -262,15 +262,14 @@
     card.setAttribute('aria-label', 'Play: ' + v.title + ' — ' + v.place.municipality + ', ' + v.place.stateCode);
 
     const flags = [];
-    if (v.status === 'live') flags.push('<span class="badge badge--live">● Live</span>');
-    else if (v.status === 'upcoming') flags.push('<span class="badge badge--gold">Upcoming</span>');
+    if (v.status === 'upcoming') flags.push('<span class="badge badge--gold">Upcoming</span>');
     else if (isRecent(v)) flags.push('<span class="badge badge--new">New</span>');
 
     card.innerHTML =
       '<div class="card__thumb">' +
       '<img loading="lazy" src="' + esc(v.thumbnailUrl) + '" alt="" />' +
       '<div class="card__flag">' + flags.join('') + '</div>' +
-      '<div class="card__dur">' + fmtDur(v.durationSeconds) + '</div>' +
+      (v.durationSeconds ? '<div class="card__dur">' + fmtDur(v.durationSeconds) + '</div>' : '') +
       '<div class="card__play"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span></div>' +
       '</div>' +
       '<div class="card__body">' +
@@ -368,9 +367,9 @@
      Chips
      ------------------------------------------------------------ */
   const STATUS_LABELS = {
-    live: 'Live now',
-    'live,upcoming': 'Live & upcoming',
-    recorded: 'Archived only'
+    upcoming: 'Upcoming',
+    'live,upcoming': 'Upcoming',
+    recorded: 'Recorded'
   };
   const topicLabel = (slug) => {
     const t = state.topics.find((x) => x.slug === slug);
@@ -546,8 +545,7 @@
     };
 
     const badges = [];
-    if (v.status === 'live') badges.push('<span class="badge badge--live">● Live now</span>');
-    else if (v.status === 'upcoming') badges.push('<span class="badge badge--gold">Upcoming</span>');
+    if (v.status === 'upcoming') badges.push('<span class="badge badge--gold">Upcoming</span>');
     else if (isRecent(v)) badges.push('<span class="badge badge--new">New this week</span>');
     badges.push('<span class="badge badge--onDark">' + esc(v.govBody) + '</span>');
     if (v.agenda && v.agenda.itemCount) {
@@ -566,7 +564,7 @@
     $('#playerFacts').innerHTML = [
       [v.status === 'upcoming' ? 'Scheduled' : 'Recorded',
         v.status === 'upcoming' ? fmtTime(v.scheduledStartAt) : fmtDate(v.publishedAt)],
-      ['Runtime', fmtDur(v.durationSeconds)],
+      ['Runtime', fmtDur(v.durationSeconds) || '\u2014'],
       ['Body', v.govBody],
       ['Population', fmtPop(v.place.population)],
       ['Size tier', TIER_LABELS[v.place.sizeTier] || '—']
@@ -667,7 +665,7 @@
       try {
         const [feat, up] = await Promise.all([
           getJson('/api/videos?sort=newest&limit=9'),
-          getJson('/api/videos?status=live,upcoming&sort=newest&limit=8')
+          getJson('/api/videos?status=upcoming&sort=newest&limit=8')
         ]);
         featured = feat.items;
         upcoming = up.items;
@@ -678,8 +676,6 @@
       featured = filterSample().slice(0, 9);
     }
 
-    // Live items belong at the top of Featured.
-    featured.sort((a, b) => (b.status === 'live') - (a.status === 'live'));
 
     const panel = $('#panel-featured');
     panel.innerHTML = '';
@@ -689,10 +685,10 @@
       item.dataset.yt = v.ytVideoId;
       item.innerHTML =
         '<div class="railitem__thumb"><img loading="lazy" src="' + esc(v.thumbnailUrl) + '" alt="" />' +
-        '<span class="railitem__dur">' + fmtDur(v.durationSeconds) + '</span></div>' +
+        (v.durationSeconds ? '<span class="railitem__dur">' + fmtDur(v.durationSeconds) + '</span>' : '') + '</div>' +
         '<div><div class="railitem__t">' + esc(v.title) + '</div>' +
         '<div class="railitem__m">' + esc(v.place.municipality) + ', ' + esc(v.place.stateCode) + ' · ' +
-        (v.status === 'live' ? 'Live now' : fmtDateShort(v.publishedAt)) + '</div></div>';
+        fmtDateShort(v.publishedAt) + '</div></div>';
       item.addEventListener('click', () => play(v, true, 'featured_rail'));
       panel.appendChild(item);
     });
@@ -705,9 +701,8 @@
       upcoming.forEach((v) => {
         const row = el('div', 'schedrow',
           '<div class="schedrow__time">' +
-            (v.status === 'live' ? 'Now' : esc(fmtTime(v.scheduledStartAt || v.publishedAt))) + '</div>' +
-          '<div><div class="schedrow__t">' + esc(v.title) +
-            (v.status === 'live' ? ' <span class="badge badge--live">● Live</span>' : '') + '</div>' +
+            esc(fmtTime(v.scheduledStartAt || v.publishedAt)) + '</div>' +
+          '<div><div class="schedrow__t">' + esc(v.title) + '</div>' +
           '<div class="schedrow__p">' + esc(v.place.municipality) + ', ' + esc(v.place.stateCode) +
             ' · ' + esc(v.govBody) + '</div></div>');
         row.style.cursor = 'pointer';
@@ -715,7 +710,7 @@
         sched.appendChild(row);
       });
       $('#railNote').textContent =
-        'Live and scheduled streams, detected automatically from each municipality\u2019s feed.';
+        'Scheduled streams, detected automatically from each municipality\u2019s feed.';
     } else if (typeof UPCOMING !== 'undefined' && UPCOMING.length) {
       UPCOMING.forEach((u) => {
         sched.appendChild(el('div', 'schedrow',
@@ -889,9 +884,6 @@
       '</div><div class="stat__k">' + d[1] + '</div></div>').join('');
 
     const liveCount = (s.live_now || 0) + (s.upcoming || 0);
-    $('#liveCount').textContent = String(s.live_now || 0);
-    const pill = document.querySelector('.livepill');
-    if (pill) pill.hidden = !(s.live_now > 0);
     const upcomingPill = $('#upcomingCount');
     if (upcomingPill) upcomingPill.textContent = String(liveCount);
   }
@@ -1147,7 +1139,7 @@
         try { opener = await getJson('/api/videos/' + encodeURIComponent(landing.video)); } catch (err) { /* fall through */ }
       }
     }
-    opener = opener || state.items.find((v) => v.status === 'live') || state.items[0];
+    opener = opener || state.items[0];
     if (opener) play(opener, false, landing.video ? 'meeting_link' : 'homepage_player');
   }
 
