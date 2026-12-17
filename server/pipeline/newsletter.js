@@ -93,8 +93,8 @@ async function loadWeek(now) {
     `SELECT yt_video_id, title, published_at, duration_seconds, status, scheduled_start_at,
             municipality, state_code, gov_body, topics
        FROM v_videos_public
-      WHERE (status = 'upcoming' AND scheduled_start_at BETWEEN $1 AND $2) OR status = 'live'
-      ORDER BY (status = 'live') DESC, scheduled_start_at ASC NULLS LAST
+      WHERE status = 'upcoming' AND scheduled_start_at BETWEEN $1 AND $2
+      ORDER BY scheduled_start_at ASC NULLS LAST
       LIMIT 12`, [now, new Date(now.getTime() + 7 * DAY)])).map(decorate);
 
   const newTowns = await many(
@@ -182,9 +182,9 @@ async function buildIssue({ now = new Date() } = {}) {
 
   // ---- live / coming up
   if (upcoming.length) {
-    out.push('---', '### ▶ LIVE & COMING UP', '');
+    out.push('---', '### ▶ COMING UP', '');
     upcoming.forEach((v) => out.push(
-      `- ${v.status === 'live' ? '**LIVE NOW:** ' : fmtWhen(v.scheduled_start_at) + ': '}` +
+      `- ${fmtWhen(v.scheduled_start_at) + ': '}` +
       `[${upper(`${v.municipality}, ${v.state_code} ${v.gov_body}`)}](${link(v.yt_video_id, campaign)})`));
     out.push('');
   }

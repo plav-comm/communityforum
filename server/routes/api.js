@@ -15,6 +15,13 @@ const log = require('../lib/log');
 
 const router = express.Router();
 
+/**
+ * What the site SHOWS as a meeting's status. We don't show "live" at all (our
+ * copy of YouTube's live flag is only refreshed daily, so it was often stale),
+ * and "upcoming" only while the scheduled start is still in the future.
+ */
+const SHOWN_STATUS = `(CASE WHEN status = 'upcoming' AND scheduled_start_at > now() THEN 'upcoming' ELSE 'recorded' END)`;
+
 const clampInt = (v, dflt, min, max) => {
   const n = parseInt(v, 10);
   if (Number.isNaN(n)) return dflt;
@@ -135,7 +142,7 @@ router.get('/videos', async (req, res, next) => {
     if (status) {
       const list = String(status).split(',').map((s) => s.trim()).filter(Boolean);
       params.push(list);
-      where.push(`status = ANY($${params.length}::text[])`);
+      where.push(`${SHOWN_STATUS} = ANY($${params.length}::text[])`);
     }
     if (q && String(q).trim()) {
       params.push(String(q).trim());
@@ -155,7 +162,7 @@ router.get('/videos', async (req, res, next) => {
     params.push(limit, offset);
     const rows = await many(
       `SELECT yt_video_id, title, description, published_at, duration_seconds, thumbnail_url,
-              view_count, status, scheduled_start_at, actual_start_at,
+              view_count, ${SHOWN_STATUS} AS status, scheduled_start_at, actual_start_at,
               yt_channel_id, channel_name, municipality, county, state_code, state_name,
               gov_body, population, size_tier, topics,
               agenda_meeting_id, agenda_url, agenda_item_count
@@ -316,8 +323,9 @@ router.get('/stats', async (req, res, next) => {
          (SELECT count(*)::int FROM channels WHERE is_active)            AS channels,
          (SELECT count(DISTINCT state_code)::int FROM v_videos_public)   AS states,
          (SELECT count(DISTINCT municipality)::int FROM v_videos_public) AS municipalities,
-         (SELECT count(*)::int FROM v_videos_public WHERE status = 'live')     AS live_now,
-         (SELECT count(*)::int FROM v_videos_public WHERE status = 'upcoming') AS upcoming,
+         0                                                              AS live_now,
+         (SELECT count(*)::int FROM v_videos_public
+           WHERE status = 'upcoming' AND scheduled_start_at > now())     AS upcoming,
          (SELECT count(*)::int FROM v_videos_public
            WHERE published_at > now() - interval '7 days')               AS added_this_week,
          (SELECT COALESCE(round(sum(duration_seconds) / 3600.0), 0)::int
@@ -397,7 +405,8 @@ function shapeVideo(r) {
     durationSeconds: r.duration_seconds,
     thumbnailUrl: r.thumbnail_url,
     viewCount: r.view_count,
-    status: r.status,
+    // Never "live" (see SHOWN_STATUS); "upcoming" only while the start is still ahead.
+    status: r.status === 'upcoming' && r.scheduled_start_at && new Date(r.scheduled_start_at) > new Date() ? 'upcoming' : 'recorded',
     scheduledStartAt: r.scheduled_start_at,
     actualStartAt: r.actual_start_at,
     channel: {

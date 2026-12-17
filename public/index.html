@@ -41,7 +41,6 @@
     <span class="utility__mission">Local government, unedited &amp; uninterrupted</span>
     <span class="utility__spacer"></span>
     <span class="srcbadge" id="sourceBadge" title="Data source">Connecting…</span>
-    <span class="livepill" hidden><span class="livepill__dot"></span> <span id="liveCount">0</span> Live Now</span>
     <a class="utility__link" href="#mission">Our Mission</a>
     <a class="utility__link" href="/advertise">Advertise</a>
   </div>
@@ -205,10 +204,9 @@
             <label class="field__label" for="fStatus">Status</label>
             <span class="select">
               <select id="fStatus">
-                <option value="">Live &amp; archived</option>
-                <option value="live">Live right now</option>
-                <option value="live,upcoming">Live &amp; upcoming</option>
-                <option value="recorded">Archived only</option>
+                <option value="">All meetings</option>
+                <option value="upcoming">Upcoming</option>
+                <option value="recorded">Recorded</option>
               </select>
             </span>
           </div>
@@ -273,7 +271,7 @@
         <div>
           <div class="section__eyebrow">By the Numbers</div>
           <h2 class="section__title">The public record, so far</h2>
-          <p class="section__sub">Live counts from the library, updated as new meetings are added.</p>
+          <p class="section__sub">Counts from the library, updated as new meetings are added.</p>
         </div>
       </div>
       <div class="stats stats--wide" id="stats"></div>
@@ -315,7 +313,7 @@
         <ul>
           <li><a href="#library">Full library</a></li>
           <li><a href="#newweek">New this week</a></li>
-          <li><a href="#upcoming">Live &amp; upcoming</a></li>
+          <li><a href="#upcoming">Upcoming meetings</a></li>
           <li><a href="#topics">Browse by topic</a></li>
         </ul>
       </div>
